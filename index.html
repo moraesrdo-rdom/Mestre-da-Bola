@@ -710,6 +710,15 @@
     addLine(0.14, 5.5, 3.8, 2.75);
     addLine(22, 0.14, 0, 0);
 
+    // Pista alaranjada atrás do gol (inspiração imagem 2)
+    const track = new THREE.Mesh(
+      new THREE.PlaneGeometry(52, 4.2),
+      new THREE.MeshLambertMaterial({ color: 0xd97706 })
+    );
+    track.rotation.x = -Math.PI / 2;
+    track.position.set(0, 0.005, -2.1);
+    scene.add(track);
+
     const standGroup = new THREE.Group();
     const tierColors = [0x1a2742, 0x141f36, 0x0f172a];
     for (let t = 0; t < 3; t++) {
@@ -717,14 +726,39 @@
         new THREE.BoxGeometry(56, 2.4, 3.2),
         new THREE.MeshLambertMaterial({ color: tierColors[t] })
       );
-      step.position.set(0, 1.2 + t * 2.1, -4.6 - t * 2.5);
+      step.position.set(0, 1.2 + t * 2.1, -5.2 - t * 2.5);
       standGroup.add(step);
     }
+
+    const adCanvas = document.createElement("canvas");
+    adCanvas.width = 512;
+    adCanvas.height = 64;
+    const ag = adCanvas.getContext("2d");
+    ag.fillStyle = "#f8fafc";
+    ag.fillRect(0, 0, 512, 64);
+    ag.fillStyle = "#1d4ed8";
+    ag.fillRect(0, 0, 128, 64);
+    ag.fillStyle = "#dc2626";
+    ag.fillRect(256, 0, 128, 64);
+    ag.fillStyle = "#f8fafc";
+    ag.font = "bold 22px monospace";
+    ag.textAlign = "center";
+    ag.fillText("RDOM", 64, 40);
+    ag.fillStyle = "#0f172a";
+    ag.fillText("FUTEBOL", 192, 40);
+    ag.fillStyle = "#f8fafc";
+    ag.fillText("ARENA", 320, 40);
+    ag.fillStyle = "#0f172a";
+    ag.fillText("POCKET", 448, 40);
+    const adTex = new THREE.CanvasTexture(adCanvas);
+    adTex.wrapS = THREE.RepeatWrapping;
+    adTex.repeat.set(3, 1);
+
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(30, 1.1, 0.35),
-      new THREE.MeshLambertMaterial({ color: 0x0f172a })
+      new THREE.BoxGeometry(36, 1.15, 0.35),
+      new THREE.MeshBasicMaterial({ map: adTex })
     );
-    board.position.set(0, 0.55, -2.7);
+    board.position.set(0, 0.58, -4.1);
     standGroup.add(board);
     scene.add(standGroup);
 
@@ -765,19 +799,24 @@
       new THREE.MeshBasicMaterial({ map: scoreTex })
     );
     scoreboard.position.set(0, 9.6, -10.2);
+    scoreboard.visible = false;
     scene.add(scoreboard);
 
     const crowdItems = [];
-    const crowdGeo = new THREE.SphereGeometry(0.22, 6, 6);
+    const crowdGeo = new THREE.SphereGeometry(0.2, 6, 6);
     const crowdColors = [0xf87171, 0x60a5fa, 0xfacc15, 0xffffff, 0x34d399, 0xc084fc];
     for (let t = 0; t < 3; t++) {
       const baseY = 2.65 + t * 2.1;
-      const baseZ = -4.2 - t * 2.5;
-      for (let x = -22; x <= 22; x += 1.55) {
+      const baseZ = -4.8 - t * 2.5;
+      for (let x = -22; x <= 22; x += 2.2) {
         if (Math.abs(x) < 5.6 && t === 2) continue;
         const dot = new THREE.Mesh(
           crowdGeo,
-          new THREE.MeshBasicMaterial({ color: crowdColors[(Math.abs(Math.round(x * 10)) + t) % crowdColors.length] })
+          new THREE.MeshBasicMaterial({
+            color: crowdColors[(Math.abs(Math.round(x * 10)) + t) % crowdColors.length],
+            transparent: true,
+            opacity: 0.55
+          })
         );
         dot.position.set(x + (Math.random() - 0.5) * 0.35, baseY, baseZ);
         scene.add(dot);
@@ -858,17 +897,18 @@
       }
 
       const tex = new THREE.CanvasTexture(c);
-      tex.magFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.minFilter = THREE.LinearFilter;
       return tex;
     }
 
     const easterEggDefs = [
-      { id: "saiyan", x: -16.5, y: 3.55, z: -4.05 },
-      { id: "ninja",  x: -9.2,  y: 5.65, z: -6.55 },
-      { id: "saint",  x: -12.5, y: 3.55, z: -4.05 },
-      { id: "pirate", x: 9.4,   y: 5.65, z: -6.55 },
-      { id: "bat",    x: 13.0,  y: 3.55, z: -4.05 },
-      { id: "mecha",  x: 17.2,  y: 3.55, z: -4.05 }
+      { id: "saiyan", x: -16.5, y: 3.55, z: -4.65 },
+      { id: "ninja",  x: -9.2,  y: 5.65, z: -7.15 },
+      { id: "saint",  x: -12.5, y: 3.55, z: -4.65 },
+      { id: "pirate", x: 9.4,   y: 5.65, z: -7.15 },
+      { id: "bat",    x: 13.0,  y: 3.55, z: -4.65 },
+      { id: "mecha",  x: 17.2,  y: 3.55, z: -4.65 }
     ];
     const easterEggs = easterEggDefs.map((def) => {
       const sp = new THREE.Sprite(
@@ -924,6 +964,7 @@
 
     let netShake = 0;
 
+    // Flood-fill apenas nas bordas para não apagar o shorts branco nem o número 10
     function removeWhiteBg(img, sx, sy, sw, sh) {
       const safeX = Math.max(0, Math.min(img.width - 1, Math.round(sx)));
       const safeY = Math.max(0, Math.min(img.height - 1, Math.round(sy)));
@@ -935,19 +976,47 @@
       c.height = safeH;
       const g = c.getContext("2d");
       g.drawImage(img, safeX, safeY, safeW, safeH, 0, 0, safeW, safeH);
+
       try {
         const imgData = g.getImageData(0, 0, safeW, safeH);
         const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
-            d[i + 3] = 0;
-          }
+        const w = safeW, h = safeH;
+        const visited = new Uint8Array(w * h);
+        const isBg = (idx) => {
+          const i = idx * 4;
+          return d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230;
+        };
+
+        const stack = [];
+        for (let x = 0; x < w; x++) {
+          if (isBg(x)) stack.push(x);
+          if (isBg((h - 1) * w + x)) stack.push((h - 1) * w + x);
+        }
+        for (let y = 0; y < h; y++) {
+          if (isBg(y * w)) stack.push(y * w);
+          if (isBg(y * w + (w - 1))) stack.push(y * w + (w - 1));
+        }
+
+        while (stack.length) {
+          const idx = stack.pop();
+          if (visited[idx]) continue;
+          visited[idx] = 1;
+          if (!isBg(idx)) continue;
+
+          d[idx * 4 + 3] = 0;
+          const x = idx % w;
+          const y = (idx - x) / w;
+          if (x > 0) stack.push(idx - 1);
+          if (x < w - 1) stack.push(idx + 1);
+          if (y > 0) stack.push(idx - w);
+          if (y < h - 1) stack.push(idx + w);
         }
         g.putImageData(imgData, 0, 0);
       } catch (e) {}
+
       const tex = new THREE.CanvasTexture(c);
-      tex.magFilter = THREE.NearestFilter;
-      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.minFilter = THREE.LinearFilter;
       return tex;
     }
 
@@ -1028,8 +1097,8 @@
       }
 
       const tex = new THREE.CanvasTexture(c);
-      tex.magFilter = THREE.NearestFilter;
-      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.minFilter = THREE.LinearFilter;
       return tex;
     }
 
@@ -1187,7 +1256,6 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
-    // Seta curva 3D dinâmica (mostra mira, curva ESQ/RETO/DIR e força)
     const arrowGroup = new THREE.Group();
     const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
     const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
