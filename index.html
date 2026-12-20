@@ -565,13 +565,18 @@
     scene.add(netTop);
 
     function removeWhiteBg(img, sx, sy, sw, sh) {
+      const safeX = Math.max(0, Math.min(img.width - 1, Math.round(sx)));
+      const safeY = Math.max(0, Math.min(img.height - 1, Math.round(sy)));
+      const safeW = Math.max(1, Math.min(img.width - safeX, Math.round(sw)));
+      const safeH = Math.max(1, Math.min(img.height - safeY, Math.round(sh)));
+
       const c = document.createElement("canvas");
-      c.width = sw;
-      c.height = sh;
+      c.width = safeW;
+      c.height = safeH;
       const g = c.getContext("2d");
-      g.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      g.drawImage(img, safeX, safeY, safeW, safeH, 0, 0, safeW, safeH);
       try {
-        const imgData = g.getImageData(0, 0, sw, sh);
+        const imgData = g.getImageData(0, 0, safeW, safeH);
         const d = imgData.data;
         for (let i = 0; i < d.length; i += 4) {
           if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
@@ -723,50 +728,43 @@
     });
     scene.add(wallGroup);
 
-      function applyAnimeSheet(img) {
-        const rows = 3;
-        const ch = img.height / rows;
-      
-        // Em folhas 3xN onde a largura total não é múltiplo exato de 8 células iguais,
-        // calculamos a largura de referência a partir da altura da linha (aspecto ~0.82–0.92).
-        const estCols = Math.max(4, Math.round(img.width / (ch * 0.88)));
-        const cw = img.width / estCols;
-        const padX = Math.max(1, Math.round(cw * 0.04));
-        const padY = Math.max(1, Math.round(ch * 0.03));
-      
-        const crop = (col, row) => {
-          const sx = Math.max(0, Math.round(col * cw + padX));
-          const sy = Math.max(0, Math.round(row * ch + padY));
-          const sw = Math.max(1, Math.min(img.width - sx, Math.round(cw - padX * 2)));
-          const sh = Math.max(1, Math.min(img.height - sy, Math.round(ch - padY * 2)));
-          return removeWhiteBg(img, sx, sy, sw, sh);
-        };
-      
-        const maxCol = estCols - 1;
-      
-        kickerTextures.back  = crop(0, 0);
-        kickerTextures.kick  = crop(Math.min(5, maxCol), 0);
-        kickerTextures.cheer = crop(Math.min(7, maxCol), 0);
-        kickerMat.map = kickerTextures.back;
-        kickerMat.needsUpdate = true;
-      
-        gkTextures.idle  = crop(0, 1);
-        gkTextures.diveL = crop(Math.min(1, maxCol), 1);
-        gkTextures.diveR = crop(Math.min(2, maxCol), 1);
-        gkTextures.jump  = crop(Math.min(3, maxCol), 1);
-        gkTextures.down  = crop(Math.min(4, maxCol), 1);
-        gkMat.map = gkTextures.idle;
-        gkMat.needsUpdate = true;
-      
-        // Barreira: espaçamento horizontal ligeiramente maior para não encavalar
-        for (let i = 0; i < wallPlayers.length; i++) {
-          const col = Math.min(i, maxCol);
-          wallPlayers[i].sp.material.map = crop(col, 2);
-          wallPlayers[i].sp.material.needsUpdate = true;
-          wallPlayers[i].sp.scale.set(1.52, 1.85, 1);
-        }
-      }
+    function applyAnimeSheet(img) {
+      const rows = 3;
+      const ch = img.height / rows;
 
+      // Mantém recorte da linha superior (batedor e guarda-redes)
+      const topCols = Math.max(4, Math.round(img.width / (ch * 0.88)));
+      const topCw = img.width / topCols;
+      const topPad = topCw * 0.04;
+
+      const cropBox = (sx, sy, sw, sh) => removeWhiteBg(img, sx, sy, sw, sh);
+
+      kickerTextures.back  = cropBox(topPad, 0, topCw - topPad * 2, ch);
+      kickerTextures.kick  = cropBox(Math.min(5, topCols - 1) * topCw + topPad, 0, topCw - topPad * 2, ch);
+      kickerTextures.cheer = cropBox(Math.min(7, topCols - 1) * topCw + topPad, 0, topCw - topPad * 2, ch);
+      kickerMat.map = kickerTextures.back;
+      kickerMat.needsUpdate = true;
+
+      gkTextures.idle  = cropBox(topPad, ch, topCw - topPad * 2, ch);
+      gkTextures.diveL = cropBox(topCw + topPad, ch, topCw - topPad * 2, ch);
+      gkTextures.diveR = cropBox(2 * topCw + topPad, ch, topCw - topPad * 2, ch);
+      gkTextures.jump  = cropBox(3 * topCw + topPad, ch, topCw - topPad * 2, ch);
+      gkTextures.down  = cropBox(4 * topCw + topPad, ch, topCw - topPad * 2, ch);
+      gkMat.map = gkTextures.idle;
+      gkMat.needsUpdate = true;
+
+      // Barreira: recorte em 4 slots com folga lateral para evitar encavalar o 3.º e 4.º
+      const wallCols = 4;
+      const wallCw = img.width / wallCols;
+      const wallPad = wallCw * 0.08;
+      for (let i = 0; i < wallPlayers.length; i++) {
+        const sx = i * wallCw + wallPad;
+        const sw = wallCw - wallPad * 2;
+        wallPlayers[i].sp.material.map = cropBox(sx, 2 * ch, sw, ch);
+        wallPlayers[i].sp.material.needsUpdate = true;
+        wallPlayers[i].sp.scale.set(1.45, 1.85, 1);
+      }
+    }
 
     function loadAnimeSheet(src) {
       const img = new Image();
@@ -892,11 +890,11 @@
       if (wallActive) {
         wallZ = state.ballZStart - 8.2;
         wallX = state.ballXStart * 0.55 + (state.ballXStart >= 0 ? -0.9 : 0.9);
-      wallPlayers.forEach((p, i) => {
-        const ox = (i - 1.5) * 1.05;
-        p.sp.position.set(wallX + ox, 0.92, wallZ);
-        p.sh.position.set(wallX + ox, 0.02, wallZ);
-      });
+        wallPlayers.forEach((p, i) => {
+          const ox = (i - 1.5) * 1.15;
+          p.sp.position.set(wallX + ox, 0.92, wallZ);
+          p.sh.position.set(wallX + ox, 0.02, wallZ);
+        });
       }
 
       camera.position.set(state.ballXStart * 0.6, 3.15, state.ballZStart + 5.6);
@@ -1152,7 +1150,7 @@
             finishKick("TRAVE!", "miss", false);
           } else if (inX && inY) {
             if (state.scoredLow) finishKick("POR BAIXO! 🔥", "low", true);
-            else finishKick("GOLO!", "goal", true);
+            else finishKick("GOL!", "goal", true);
           } else {
             finishKick("PARA FORA!", "miss", false);
           }
