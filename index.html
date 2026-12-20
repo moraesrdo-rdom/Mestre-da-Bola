@@ -44,7 +44,7 @@
       max-width: 440px;
       background: linear-gradient(145deg, var(--shell-light) 0%, var(--shell) 45%, var(--shell-dark) 100%);
       border-radius: 26px 26px 46px 26px;
-      padding: 16px 16px 24px;
+      padding: 16px 16px 28px;
       position: relative;
       box-shadow:
         0 20px 50px rgba(0, 0, 0, 0.7),
@@ -80,8 +80,8 @@
       justify-content: space-between;
       margin-bottom: 6px;
       font-size: 10px;
-      color: #8b93b0;
-      letter-spacing: 1px;
+      color: #9aa3c2;
+      letter-spacing: 1.2px;
     }
 
     .led-wrap {
@@ -246,7 +246,9 @@
       position: absolute;
       inset: 0;
       z-index: 12;
-      background: rgba(7, 13, 25, 0.93);
+      background: rgba(7, 13, 25, 0.58);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -261,12 +263,14 @@
       font-weight: 900;
       letter-spacing: 1.5px;
       color: var(--accent);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
     }
 
     .mode-menu-sub {
       font-size: 10px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       margin-bottom: 4px;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
     }
 
     .menu-mode-btn {
@@ -278,8 +282,9 @@
       letter-spacing: 1px;
       cursor: pointer;
       border-radius: 6px;
-      background: #141d2f;
+      background: rgba(15, 23, 42, 0.86);
       color: #f8fafc;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
       transition: transform 0.08s ease, background 0.12s ease;
     }
 
@@ -291,32 +296,32 @@
     .menu-mode-btn.freekick { border: 2px solid #4ade80; }
     .menu-mode-btn.campaign { border: 2px solid #38bdf8; }
 
-.brand-bar {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 0 6px;
-  position: relative;
-  z-index: 1;
-}
+    .brand-bar {
+      position: relative;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 0 6px;
+      min-height: 20px;
+      z-index: 1;
+    }
 
-.brand-title {
-  grid-column: 2;
-  text-align: center;
-  font-size: 12px;
-  font-weight: 900;
-  letter-spacing: 1.5px;
-  color: rgba(255, 255, 255, 0.72);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
-}
+    .brand-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: rgba(255, 255, 255, 0.78);
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
 
-.speaker {
-  grid-column: 3;
-  justify-self: end;
-  display: flex;
-  gap: 4px;
-}
-
+    .speaker {
+      display: flex;
+      gap: 4px;
+    }
 
     .speaker i {
       width: 4px;
@@ -459,8 +464,10 @@
     .hint {
       text-align: center;
       font-size: 10px;
-      color: rgba(255, 255, 255, 0.62);
-      margin-top: 2px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      color: rgba(255, 255, 255, 0.78);
+      margin-top: 4px;
       position: relative;
       z-index: 1;
     }
@@ -554,7 +561,7 @@
       </div>
     </div>
 
-    <div class="hint"> RDOM: Jogo de bolso, alma de estádio. </div>
+    <div class="hint">RDOM: Jogo de bolso, alma de estádio.</div>
   </div>
 
   <script>
@@ -762,40 +769,14 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xd94e34);
-    scene.fog = new THREE.Fog(0x8a3333, 40, 105);
+    scene.fog = new THREE.Fog(0x8a3333, 55, 130);
 
-    const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 150);
+    const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 180);
 
-    scene.add(new THREE.AmbientLight(0xffddbc, 0.82));
-    const sun = new THREE.DirectionalLight(0xff8a43, 0.95);
+    scene.add(new THREE.AmbientLight(0xffddbc, 0.88));
+    const sun = new THREE.DirectionalLight(0xff8a43, 0.92);
     sun.position.set(5, 12, -25);
     scene.add(sun);
-
-    const sunSphere = new THREE.Mesh(
-      new THREE.SphereGeometry(3.5, 24, 24),
-      new THREE.MeshBasicMaterial({ color: 0xffdf7a, transparent: true, opacity: 0.85 })
-    );
-    sunSphere.position.set(-6, 8, -42);
-    scene.add(sunSphere);
-
-    function createFloodlight(x, y, z) {
-      const g = new THREE.Group();
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 12, 8), new THREE.MeshLambertMaterial({ color: 0x334155 }));
-      pole.position.set(x, y + 6, z);
-      g.add(pole);
-
-      const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.6), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
-      head.position.set(x, y + 12, z);
-      g.add(head);
-
-      const light = new THREE.DirectionalLight(0xffecc2, 0.4);
-      light.position.set(x, y + 12, z);
-      light.target.position.set(0, 0, 0);
-      g.add(light);
-      scene.add(g);
-    }
-    createFloodlight(-24, 0, -4);
-    createFloodlight(24, 0, -4);
 
     function resize() {
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -805,6 +786,19 @@
     }
     window.addEventListener("resize", resize);
     resize();
+
+    const standBackdropMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false
+    });
+    const standBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(92, 34),
+      standBackdropMat
+    );
+    standBackdrop.position.set(0, 11.2, -19.5);
+    scene.add(standBackdrop);
 
     function makeGrassTexture() {
       const c = document.createElement("canvas");
@@ -822,7 +816,7 @@
     }
 
     const field = new THREE.Mesh(
-      new THREE.PlaneGeometry(52, 72),
+      new THREE.PlaneGeometry(56, 72),
       new THREE.MeshLambertMaterial({ map: makeGrassTexture() })
     );
     field.rotation.x = -Math.PI / 2;
@@ -845,14 +839,14 @@
     addLine(22, 0.14, 0, 0);
 
     const track = new THREE.Mesh(
-      new THREE.PlaneGeometry(52, 4.2),
+      new THREE.PlaneGeometry(56, 4.2),
       new THREE.MeshLambertMaterial({ color: 0xb45309 })
     );
     track.rotation.x = -Math.PI / 2;
     track.position.set(0, 0.005, -2.1);
     scene.add(track);
 
-    const standGroup = new THREE.Group();
+    const fallbackStandGroup = new THREE.Group();
     const tierColors = [0x1e1b4b, 0x1e152a, 0x110c1c];
     for (let t = 0; t < 4; t++) {
       const step = new THREE.Mesh(
@@ -860,158 +854,24 @@
         new THREE.MeshLambertMaterial({ color: tierColors[Math.min(t, tierColors.length - 1)] })
       );
       step.position.set(0, 1.2 + t * 2.1, -5.2 - t * 2.5);
-      standGroup.add(step);
+      fallbackStandGroup.add(step);
     }
+    scene.add(fallbackStandGroup);
 
-    const adCanvas = document.createElement("canvas");
-    adCanvas.width = 512;
-    adCanvas.height = 64;
-    const ag = adCanvas.getContext("2d");
-    ag.fillStyle = "#f8fafc";
-    ag.fillRect(0, 0, 512, 64);
-    ag.fillStyle = "#1d4ed8";
-    ag.fillRect(0, 0, 128, 64);
-    ag.fillStyle = "#dc2626";
-    ag.fillRect(256, 0, 128, 64);
-    ag.fillStyle = "#f8fafc";
-    ag.font = "bold 22px monospace";
-    ag.textAlign = "center";
-    ag.fillText("RDOM", 64, 40);
-    ag.fillStyle = "#0f172a";
-    ag.fillText("FUTEBOL", 192, 40);
-    ag.fillStyle = "#f8fafc";
-    ag.fillText("ARENA", 320, 40);
-    ag.fillStyle = "#0f172a";
-    ag.fillText("POCKET", 448, 40);
-    const adTex = new THREE.CanvasTexture(adCanvas);
-    adTex.wrapS = THREE.RepeatWrapping;
-    adTex.repeat.set(3, 1);
-
-    const board = new THREE.Mesh(
-      new THREE.BoxGeometry(36, 1.15, 0.35),
-      new THREE.MeshBasicMaterial({ map: adTex })
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load(
+      "arquibancada_por_do_sol.png",
+      (tex) => {
+        tex.encoding = THREE.sRGBEncoding;
+        standBackdropMat.map = tex;
+        standBackdropMat.needsUpdate = true;
+        fallbackStandGroup.visible = false;
+      },
+      undefined,
+      () => {
+        fallbackStandGroup.visible = true;
+      }
     );
-    board.position.set(0, 0.58, -4.1);
-    standGroup.add(board);
-    scene.add(standGroup);
-
-    const crowdItems = [];
-    const crowdGeo = new THREE.SphereGeometry(0.2, 6, 6);
-    const crowdColors = [0xf87171, 0xfacc15, 0xffffff, 0x34d399, 0xfb923c, 0x60a5fa, 0xa78bfa];
-    for (let t = 0; t < 4; t++) {
-      const baseY = 2.65 + t * 2.1;
-      const baseZ = -4.8 - t * 2.5;
-      for (let x = -24; x <= 24; x += 1.4) {
-        if (Math.abs(x) < 5.2 && t === 3) continue;
-        const dot = new THREE.Mesh(
-          crowdGeo,
-          new THREE.MeshBasicMaterial({
-            color: crowdColors[(Math.abs(Math.round(x * 12)) + t) % crowdColors.length],
-            transparent: true,
-            opacity: 0.72
-          })
-        );
-        dot.position.set(x + (Math.random() - 0.5) * 0.25, baseY, baseZ);
-        scene.add(dot);
-        crowdItems.push({ mesh: dot, baseY, phase: Math.random() * Math.PI * 2 });
-      }
-    }
-
-    function makeEasterEggTexture(type) {
-      const c = document.createElement("canvas");
-      c.width = 96;
-      c.height = 112;
-      const g = c.getContext("2d");
-      g.clearRect(0, 0, 96, 112);
-
-      const bodyMap = {
-        saiyan:  { shirt: "#f97316", accent: "#1d4ed8", hair: "#facc15", style: "spikes" },
-        ninja:   { shirt: "#166534", accent: "#94a3b8", hair: "#0f172a", style: "headband" },
-        saint:   { shirt: "#eab308", accent: "#fef08a", hair: "#fef08a", style: "helm" },
-        pirate:  { shirt: "#dc2626", accent: "#facc15", hair: "#111827", style: "strawhat" },
-        bat:     { shirt: "#1e293b", accent: "#facc15", hair: "#090d16", style: "ears" },
-        mecha:   { shirt: "#6b21a8", accent: "#22c55e", hair: "#a855f7", style: "visor" }
-      };
-      const cfg = bodyMap[type] || bodyMap.saiyan;
-
-      g.fillStyle = cfg.shirt;
-      g.fillRect(24, 62, 48, 38);
-      g.strokeStyle = "#000";
-      g.lineWidth = 3;
-      g.strokeRect(24, 62, 48, 38);
-
-      g.fillStyle = type === "mecha" ? "#7e22ce" : "#f1c27d";
-      g.beginPath();
-      g.arc(48, 42, 20, 0, Math.PI * 2);
-      g.fill();
-      g.stroke();
-
-      if (cfg.style === "visor") {
-        g.fillStyle = "#22c55e";
-        g.fillRect(33, 37, 30, 8);
-      } else {
-        g.fillStyle = "#0f172a";
-        g.fillRect(38, 40, 5, 6);
-        g.fillRect(53, 40, 5, 6);
-      }
-
-      if (cfg.style === "spikes") {
-        g.fillStyle = cfg.hair;
-        g.beginPath();
-        g.moveTo(22, 34); g.lineTo(30, 6); g.lineTo(42, 24);
-        g.lineTo(48, 2);  g.lineTo(56, 24); g.lineTo(68, 8); g.lineTo(74, 34);
-        g.closePath(); g.fill(); g.stroke();
-      } else if (cfg.style === "headband") {
-        g.fillStyle = cfg.accent;
-        g.fillRect(28, 24, 40, 9);
-        g.fillStyle = "#1e3a8a";
-        g.fillRect(42, 26, 12, 5);
-      } else if (cfg.style === "helm") {
-        g.fillStyle = cfg.accent;
-        g.beginPath();
-        g.arc(48, 36, 23, Math.PI, 0);
-        g.fill(); g.stroke();
-        g.fillStyle = "#ef4444";
-        g.fillRect(44, 6, 8, 14);
-      } else if (cfg.style === "strawhat") {
-        g.fillStyle = "#eab308";
-        g.fillRect(12, 26, 72, 7);
-        g.beginPath(); g.arc(48, 26, 20, Math.PI, 0); g.fill(); g.stroke();
-        g.fillStyle = "#dc2626";
-        g.fillRect(28, 21, 40, 5);
-      } else if (cfg.style === "ears") {
-        g.fillStyle = "#090d16";
-        g.beginPath();
-        g.moveTo(30, 28); g.lineTo(25, 8); g.lineTo(40, 22);
-        g.moveTo(66, 28); g.lineTo(71, 8); g.lineTo(56, 22);
-        g.fill();
-        g.fillStyle = "#facc15";
-        g.beginPath(); g.ellipse(48, 76, 11, 6, 0, 0, Math.PI * 2); g.fill();
-      }
-
-      const tex = new THREE.CanvasTexture(c);
-      tex.magFilter = THREE.LinearFilter;
-      tex.minFilter = THREE.LinearFilter;
-      return tex;
-    }
-
-    const easterEggDefs = [
-      { id: "saiyan", x: -16.5, y: 3.55, z: -4.65 },
-      { id: "ninja",  x: -9.2,  y: 5.65, z: -7.15 },
-      { id: "saint",  x: -12.5, y: 3.55, z: -4.65 },
-      { id: "pirate", x: 9.4,   y: 5.65, z: -7.15 },
-      { id: "bat",    x: 13.0,  y: 3.55, z: -4.65 },
-      { id: "mecha",  x: 17.2,  y: 3.55, z: -4.65 }
-    ];
-    const easterEggs = easterEggDefs.map((def) => {
-      const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: makeEasterEggTexture(def.id), transparent: true })
-      );
-      sp.scale.set(1.5, 1.75, 1);
-      sp.position.set(def.x, def.y, def.z);
-      scene.add(sp);
-      return { sp, baseY: def.y };
-    });
 
     const GOAL_W = 7.32;
     const GOAL_H = 2.44;
@@ -1491,7 +1351,7 @@
         scene.background.setHex(0x3b4252);
         scene.fog.color.setHex(0x2e3440);
         sun.color.setHex(0x708090);
-        sunSphere.visible = false;
+        standBackdropMat.color.setHex(0x8899aa);
       } else {
         weatherTag.style.display = "inline-block";
         weatherTag.textContent = "🌇 PÔR DO SOL";
@@ -1499,7 +1359,7 @@
         scene.background.setHex(0xd94e34);
         scene.fog.color.setHex(0x8a3333);
         sun.color.setHex(0xff8a43);
-        sunSphere.visible = true;
+        standBackdropMat.color.setHex(0xffffff);
       }
 
       if (mode === "PÊNALTI") {
@@ -1704,6 +1564,9 @@
           sfxKickImpact(0.5);
           sfxCrowdRoar(0.5, 0.06);
           narrate("Bateu na barreira!", 0.95, 1.12);
+        } else if (text.includes("FRACO")) {
+          sfxCrowdRoar(0.45, 0.05);
+          narrate("Chute fraco! Não chegou no gol!", 0.92, 1.1);
         } else {
           sfxCrowdRoar(0.45, 0.05);
           narrate("Pra fora!", 0.95, 1.1);
@@ -1852,15 +1715,6 @@
         state.crowdCelebrate = Math.max(0, state.crowdCelebrate - dt);
       }
 
-      const amp = state.crowdCelebrate > 0 ? 0.55 : 0.14;
-      const speed = state.crowdCelebrate > 0 ? 15 : 4.5;
-      crowdItems.forEach((c) => {
-        c.mesh.position.y = c.baseY + Math.abs(Math.sin(elapsed * speed + c.phase)) * amp;
-      });
-      easterEggs.forEach((ee, idx) => {
-        ee.sp.position.y = ee.baseY + Math.abs(Math.sin(elapsed * (speed * 0.9) + idx)) * (amp * 1.15);
-      });
-
       if (!menuOpen && state.phase === "AIM") {
         if (holdLeft) state.aimX = Math.max(-4.3, state.aimX - dt * 4.4);
         if (holdRight) state.aimX = Math.min(4.3, state.aimX + dt * 4.4);
@@ -1978,8 +1832,15 @@
           }
         }
 
-        if (state.phase === "FLIGHT" && state.flightTime > 3.6) {
-          finishKick("PARA FORA!", "miss", false);
+        const stoppedShort =
+          !state.goalPending &&
+          ball.position.z > 0.6 &&
+          state.flightTime > 0.9 &&
+          Math.abs(ballVel.z) < 0.8 &&
+          ball.position.y <= 0.22;
+
+        if (state.phase === "FLIGHT" && (stoppedShort || (state.flightTime > 3.6 && !state.goalPending))) {
+          finishKick("CHUTE FRACO !!!", "low", false);
         }
       }
 
