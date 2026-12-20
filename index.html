@@ -407,7 +407,7 @@
 
         <div class="banner" id="banner">
           <img id="bannerBall" alt="" style="width:22px;height:22px;vertical-align:-4px;margin-right:6px;display:none;" />
-          <span id="bannerText">GOLO!</span>
+          <span id="bannerText">GOL !!!</span>
         </div>
 
         <div class="mode-menu" id="modeMenu">
@@ -480,6 +480,26 @@
       } catch (e) {}
     }
 
+    function narrate(text, pitch = 1.0, rate = 1.08) {
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "pt-BR";
+        u.pitch = pitch;
+        u.rate = rate;
+        u.volume = 1.0;
+
+        const voices = window.speechSynthesis.getVoices();
+        const ptVoice =
+          voices.find((v) => v.lang.toLowerCase().includes("pt-br")) ||
+          voices.find((v) => v.lang.toLowerCase().startsWith("pt"));
+        if (ptVoice) u.voice = ptVoice;
+
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
     const BALL_ICON_SRC = "data:image/svg+xml;utf8," + encodeURIComponent(
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
       '<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#111" stroke-width="2"/>' +
@@ -518,6 +538,7 @@
       ballZStart: 18,
       ballXStart: 0,
       scoredLow: false,
+      goalPending: false,
       crowdCelebrate: 0
     };
 
@@ -758,6 +779,7 @@
 
     const GOAL_W = 7.32;
     const GOAL_H = 2.44;
+    const GOAL_DEPTH = 2.6;
     const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
 
     function addPost(geo, x, y, z) {
@@ -775,16 +797,29 @@
       color: 0xe2e8f0,
       wireframe: true,
       transparent: true,
-      opacity: 0.45
+      opacity: 0.45,
+      side: THREE.DoubleSide
     });
-    const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 12, 6), netMat);
-    netBack.position.set(0, GOAL_H / 2, -1.6);
+    const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 14, 7), netMat);
+    netBack.position.set(0, GOAL_H / 2, -GOAL_DEPTH);
     scene.add(netBack);
 
-    const netTop = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, 1.6, 12, 4), netMat);
+    const netTop = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_DEPTH, 14, 6), netMat);
     netTop.rotation.x = Math.PI / 2;
-    netTop.position.set(0, GOAL_H, -0.8);
+    netTop.position.set(0, GOAL_H, -GOAL_DEPTH / 2);
     scene.add(netTop);
+
+    const netLeft = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_H, 6, 7), netMat);
+    netLeft.rotation.y = Math.PI / 2;
+    netLeft.position.set(-GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH / 2);
+    scene.add(netLeft);
+
+    const netRight = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_H, 6, 7), netMat);
+    netRight.rotation.y = -Math.PI / 2;
+    netRight.position.set(GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH / 2);
+    scene.add(netRight);
+
+    let netShake = 0;
 
     function removeWhiteBg(img, sx, sy, sw, sh) {
       const safeX = Math.max(0, Math.min(img.width - 1, Math.round(sx)));
@@ -1110,6 +1145,9 @@
       state.powerDir = 1;
       state.flightTime = 0;
       state.scoredLow = false;
+      state.goalPending = false;
+      netShake = 0;
+      netBack.position.z = -GOAL_DEPTH;
 
       if (mode === "PÊNALTI") {
         state.ballZStart = 11.0;
@@ -1208,7 +1246,7 @@
       img.style.display = showBall ? "inline-block" : "none";
       b.className = "banner show " + cls;
       clearTimeout(bannerTimeout);
-      bannerTimeout = setTimeout(() => b.classList.remove("show"), 1500);
+      bannerTimeout = setTimeout(() => b.classList.remove("show"), 1600);
     }
 
     function launchBall() {
@@ -1253,17 +1291,32 @@
 
     function finishKick(text, cls, isGoal) {
       state.phase = "RESULT";
-      state.resultTimer = 1.85;
+      state.resultTimer = 2.1;
+
       if (isGoal) {
         state.goals++;
         state.streak++;
-        state.crowdCelebrate = 1.8;
+        state.crowdCelebrate = 2.0;
         kickerMat.map = kickerTextures.cheer;
         gkMat.map = gkTextures.down;
         playTone(440, 0.15, "square", 0.08, 660);
+        if (cls === "low") {
+          narrate("Golaaaaço! Por baixo da barreira!", 1.25, 1.05);
+        } else {
+          narrate("Gol! É gol!", 1.18, 1.05);
+        }
       } else {
         state.streak = 0;
         playTone(220, 0.28, "sawtooth", 0.08, 95);
+        if (text.includes("DEFENDEU")) {
+          narrate("Defendeu o goleiro!", 1.0, 1.12);
+        } else if (text.includes("BARREIRA")) {
+          narrate("Bateu na barreira!", 0.95, 1.12);
+        } else if (text.includes("TRAVE")) {
+          narrate("Na trave!", 1.1, 1.12);
+        } else {
+          narrate("Pra fora!", 0.95, 1.1);
+        }
       }
       updateHUD();
       showBanner(text, cls, cls === "low");
@@ -1368,6 +1421,13 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 
+      if (netShake > 0) {
+        netShake = Math.max(0, netShake - dt * 3.5);
+        netBack.position.z = -GOAL_DEPTH - Math.sin(elapsed * 45) * 0.18 * netShake;
+      } else {
+        netBack.position.z = -GOAL_DEPTH;
+      }
+
       if (state.crowdCelebrate > 0) {
         state.crowdCelebrate = Math.max(0, state.crowdCelebrate - dt);
         updateScoreboard(state.crowdCelebrate > 0);
@@ -1444,7 +1504,7 @@
         camera.position.z = THREE.MathUtils.lerp(camera.position.z, state.ballZStart + 2.6, dt * 1.5);
         camera.lookAt(ball.position.x * 0.25, 1.25, 0.5);
 
-        if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
+        if (state.phase === "FLIGHT" && !state.goalPending && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
           if (Math.abs(ball.position.x - gkPhysics.x) < 0.92 && Math.abs(ball.position.y - (gkPhysics.y + 0.85)) < 0.95) {
             ballVel.z *= -0.4;
             finishKick("DEFENDEU!", "save", false);
@@ -1454,15 +1514,30 @@
         if (state.phase === "FLIGHT" && ball.position.z <= 0) {
           const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.12;
           const inY = ball.position.y < GOAL_H - 0.12;
-          const hitPost = Math.abs(Math.abs(ball.position.x) - GOAL_W / 2) < 0.18 && ball.position.y < GOAL_H + 0.15;
+          const hitPost =
+            Math.abs(Math.abs(ball.position.x) - GOAL_W / 2) < 0.18 &&
+            ball.position.y < GOAL_H + 0.15;
 
-          if (hitPost) {
-            finishKick("TRAVE!", "miss", false);
-          } else if (inX && inY) {
-            if (state.scoredLow) finishKick("POR BAIXO!", "low", true);
-            else finishKick("GOLO!", "goal", true);
-          } else {
-            finishKick("PARA FORA!", "miss", false);
+          if (!state.goalPending) {
+            if (hitPost) {
+              ballVel.z *= -0.45;
+              finishKick("TRAVE!", "miss", false);
+            } else if (inX && inY) {
+              state.goalPending = true;
+              netShake = 1.0;
+            } else {
+              finishKick("PARA FORA!", "miss", false);
+            }
+          }
+        }
+
+        if (state.phase === "FLIGHT" && state.goalPending) {
+          if (ball.position.z <= -GOAL_DEPTH + 0.25) {
+            ball.position.z = -GOAL_DEPTH + 0.25;
+            ballVel.multiplyScalar(0.2);
+            state.goalPending = false;
+            if (state.scoredLow) finishKick("GOLAÇOOOO!!!", "low", true);
+            else finishKick("GOL !!!", "goal", true);
           }
         }
 
@@ -1472,6 +1547,15 @@
       }
 
       if (!menuOpen && state.phase === "RESULT") {
+        if (ball.position.z < 0) {
+          ball.position.addScaledVector(ballVel, dt * 0.25);
+          ball.position.z = Math.max(-GOAL_DEPTH + 0.25, ball.position.z);
+          if (ball.position.y > 0.18) {
+            ballVel.y -= 9.8 * dt;
+            ball.position.y = Math.max(0.18, ball.position.y);
+          }
+          ballShadow.position.set(ball.position.x, 0.02, ball.position.z);
+        }
         state.resultTimer -= dt;
         if (state.resultTimer <= 0) setupKick();
       }
