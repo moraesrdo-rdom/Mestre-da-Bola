@@ -1301,11 +1301,12 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
+    // Linha de mira termina apenas com uma seta 3D (sem esfera/bola na ponta)
     const arrowGroup = new THREE.Group();
-    const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
-    const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+    const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
+    const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
     let arrowTube = null;
-    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 12), arrowHeadMat);
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 4), arrowHeadMat);
     arrowGroup.add(arrowHead);
     scene.add(arrowGroup);
 
@@ -1379,7 +1380,7 @@
 
       const tip = curve.getPoint(1);
       const tangent = curve.getTangent(1).normalize();
-      arrowHead.position.copy(tip).addScaledVector(tangent, 0.22);
+      arrowHead.position.copy(tip).addScaledVector(tangent, 0.32);
       arrowHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     }
 
@@ -1413,8 +1414,11 @@
         state.ballXStart = ((stage % 2 === 0 ? -1 : 1) * Math.min(2.6, stage * 0.7));
         wallActive = true;
       } else {
-        state.ballZStart = 18.0;
-        state.ballXStart = 0;
+        // Modo FALTA: sorteia lado e distância a cada cobrança
+        const side = (Math.random() < 0.5 ? -1 : 1);
+        const offset = Math.random() < 0.22 ? 0 : (0.9 + Math.random() * 2.5);
+        state.ballXStart = Number((side * offset).toFixed(2));
+        state.ballZStart = Number((15.5 + Math.random() * 4.5).toFixed(2));
         wallActive = true;
       }
 
@@ -1443,7 +1447,7 @@
       wallJumpVy = 0;
       if (wallActive) {
         wallZ = state.ballZStart - 8.2;
-        wallX = state.ballXStart * 0.55 + (state.ballXStart >= 0 ? -0.9 : 0.9);
+        wallX = THREE.MathUtils.clamp(state.ballXStart * 0.55, -2.4, 2.4);
         wallPlayers.forEach((p, i) => {
           const ox = (i - 1.5) * 1.15;
           p.sp.position.set(wallX + ox, 0.92, wallZ);
