@@ -728,43 +728,86 @@
     });
     scene.add(wallGroup);
 
-    function applyAnimeSheet(img) {
-      const rows = 3;
-      const ch = img.height / rows;
+  function detectRowSprites(img, sy, sh, bgThreshold = 232) {
+  const c = document.createElement("canvas");
+  c.width = img.width;
+  c.height = Math.round(sh);
+  const g = c.getContext("2d");
+  g.drawImage(img, 0, Math.round(sy), img.width, Math.round(sh), 0, 0, img.width, Math.round(sh));
 
-      // Mantém recorte da linha superior (batedor e guarda-redes)
-      const topCols = Math.max(4, Math.round(img.width / (ch * 0.88)));
-      const topCw = img.width / topCols;
-      const topPad = topCw * 0.04;
+  const data = g.getImageData(0, 0, c.width, c.height).data;
+  const colHasPixel = new Uint8Array(c.width);
 
-      const cropBox = (sx, sy, sw, sh) => removeWhiteBg(img, sx, sy, sw, sh);
-
-      kickerTextures.back  = cropBox(topPad, 0, topCw - topPad * 2, ch);
-      kickerTextures.kick  = cropBox(Math.min(5, topCols - 1) * topCw + topPad, 0, topCw - topPad * 2, ch);
-      kickerTextures.cheer = cropBox(Math.min(7, topCols - 1) * topCw + topPad, 0, topCw - topPad * 2, ch);
-      kickerMat.map = kickerTextures.back;
-      kickerMat.needsUpdate = true;
-
-      gkTextures.idle  = cropBox(topPad, ch, topCw - topPad * 2, ch);
-      gkTextures.diveL = cropBox(topCw + topPad, ch, topCw - topPad * 2, ch);
-      gkTextures.diveR = cropBox(2 * topCw + topPad, ch, topCw - topPad * 2, ch);
-      gkTextures.jump  = cropBox(3 * topCw + topPad, ch, topCw - topPad * 2, ch);
-      gkTextures.down  = cropBox(4 * topCw + topPad, ch, topCw - topPad * 2, ch);
-      gkMat.map = gkTextures.idle;
-      gkMat.needsUpdate = true;
-
-      // Barreira: recorte em 4 slots com folga lateral para evitar encavalar o 3.º e 4.º
-      const wallCols = 4;
-      const wallCw = img.width / wallCols;
-      const wallPad = wallCw * 0.08;
-      for (let i = 0; i < wallPlayers.length; i++) {
-        const sx = i * wallCw + wallPad;
-        const sw = wallCw - wallPad * 2;
-        wallPlayers[i].sp.material.map = cropBox(sx, 2 * ch, sw, ch);
-        wallPlayers[i].sp.material.needsUpdate = true;
-        wallPlayers[i].sp.scale.set(1.45, 1.85, 1);
+  for (let x = 0; x < c.width; x++) {
+    for (let y = 0; y < c.height; y++) {
+      const i = (y * c.width + x) * 4;
+      const r = data[i], gr = data[i + 1], b = data[i + 2];
+      // Se não for fundo branco, marca esta coluna como parte de um boneco
+      if (!(r > bgThreshold && gr > bgThreshold && b > bgThreshold)) {
+        colHasPixel[x] = 1;
+        break;
       }
     }
+  }
+
+  const boxes = [];
+  let inSprite = false;
+  let startX = 0;
+  for (let x = 0; x < c.width; x++) {
+    if (colHasPixel[x] && !inSprite) {
+      inSprite = true;
+      startX = x;
+    } else if (!colHasPixel[x] && inSprite) {
+      inSprite = false;
+      const w = x - startX;
+      if (w > 18) boxes.push({ x: startX, w }); // ignora pontinhos de ruído
+    }
+  }
+  if (inSprite && c.width - startX > 18) {
+    boxes.push({ x: startX, w: c.width - startX });
+  }
+  return boxes;
+}
+
+function applyAnimeSheet(img) {
+  const rows = 3;
+  const ch = img.height / rows;
+  const cropBox = (sx, sy, sw, sh) => removeWhiteBg(img, sx, sy, sw, sh);
+
+  // Linha 0: batedor
+  const row0 = detectRowSprites(img, 0, ch);
+  if (row0.length >= 1) {
+    kickerTextures.back  = cropBox(row0[0].x, 0, row0[0].w, ch);
+    kickerTextures.kick  = cropBox(row0[Math.min(5, row0.length - 1)].x, 0, row0[Math.min(5, row0.length - 1)].w, ch);
+    kickerTextures.cheer = cropBox(row0[row0.length - 1].x, 0, row0[row0.length - 1].w, ch);
+    kickerMat.map = kickerTextures.back;
+    kickerMat.needsUpdate = true;
+  }
+
+  // Linha 1: guarda-redes
+  const row1 = detectRowSprites(img, ch, ch);
+  if (row1.length >= 1) {
+    gkTextures.idle  = cropBox(row1[0].x, ch, row1[0].w, ch);
+    gkTextures.diveL = cropBox(row1[Math.min(1, row1.length - 1)].x, ch, row1[Math.min(1, row1.length - 1)].w, ch);
+    gkTextures.diveR = cropBox(row1[Math.min(2, row1.length - 1)].x, ch, row1[Math.min(2, row1.length - 1)].w, ch);
+    gkTextures.jump  = cropBox(row1[Math.min(3, row1.length - 1)].x, ch, row1[Math.min(3, row1.length - 1)].w, ch);
+    gkTextures.down  = cropBox(row1[Math.min(4, row1.length - 1)].x, ch, row1[Math.min(4, row1.length - 1)].w, ch);
+    gkMat.map = gkTextures.idle;
+    gkMat.needsUpdate = true;
+  }
+
+  // Linha 2: barreira (pega os 4 primeiros bonecos reais encontrados)
+  const row2 = detectRowSprites(img, 2 * ch, ch);
+  for (let i = 0; i < wallPlayers.length; i++) {
+    if (!row2[i]) break;
+    const tex = cropBox(row2[i].x, 2 * ch, row2[i].w, ch);
+    wallPlayers[i].sp.material.map = tex;
+    wallPlayers[i].sp.material.needsUpdate = true;
+    const aspect = row2[i].w / ch;
+    wallPlayers[i].sp.scale.set(1.85 * aspect, 1.85, 1);
+  }
+}
+
 
     function loadAnimeSheet(src) {
       const img = new Image();
