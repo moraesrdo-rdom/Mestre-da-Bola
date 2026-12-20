@@ -120,7 +120,7 @@
     }
 
     .hud-chip {
-      background: rgba(0, 0, 0, 0.55);
+      background: rgba(0, 0, 0, 0.58);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 4px;
       padding: 2px 6px;
@@ -551,9 +551,9 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1728);
-    scene.fog = new THREE.Fog(0x0b1728, 34, 85);
+    scene.fog = new THREE.Fog(0x0b1728, 38, 92);
 
-    const camera = new THREE.PerspectiveCamera(46, 4 / 3, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 150);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.88));
     const sun = new THREE.DirectionalLight(0xfff4d6, 0.92);
@@ -585,11 +585,11 @@
     }
 
     const field = new THREE.Mesh(
-      new THREE.PlaneGeometry(46, 64),
+      new THREE.PlaneGeometry(52, 72),
       new THREE.MeshLambertMaterial({ map: makeGrassTexture() })
     );
     field.rotation.x = -Math.PI / 2;
-    field.position.z = 12;
+    field.position.z = 14;
     scene.add(field);
 
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -611,14 +611,14 @@
     const tierColors = [0x1a2742, 0x141f36, 0x0f172a];
     for (let t = 0; t < 3; t++) {
       const step = new THREE.Mesh(
-        new THREE.BoxGeometry(52, 2.4, 3.2),
+        new THREE.BoxGeometry(56, 2.4, 3.2),
         new THREE.MeshLambertMaterial({ color: tierColors[t] })
       );
       step.position.set(0, 1.2 + t * 2.1, -4.6 - t * 2.5);
       standGroup.add(step);
     }
     const board = new THREE.Mesh(
-      new THREE.BoxGeometry(28, 1.1, 0.35),
+      new THREE.BoxGeometry(30, 1.1, 0.35),
       new THREE.MeshLambertMaterial({ color: 0x0f172a })
     );
     board.position.set(0, 0.55, -2.7);
@@ -661,7 +661,7 @@
       new THREE.PlaneGeometry(11.5, 3.6),
       new THREE.MeshBasicMaterial({ map: scoreTex })
     );
-    scoreboard.position.set(0, 8.9, -9.8);
+    scoreboard.position.set(0, 9.6, -10.2);
     scene.add(scoreboard);
 
     const crowdItems = [];
@@ -1084,50 +1084,55 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
-    const DOT_COUNT = 26;
-    const aimDots = [];
-    for (let i = 0; i < DOT_COUNT; i++) {
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.085, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
-      );
-      scene.add(dot);
-      aimDots.push(dot);
-    }
+    // Seta dinâmica de mira e força (substitui os pontinhos)
+    const arrowGroup = new THREE.Group();
+    const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
+    const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
+    const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 10), arrowShaftMat);
+    arrowShaft.rotation.x = Math.PI / 2;
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 12), arrowHeadMat);
+    arrowHead.rotation.x = -Math.PI / 2;
+    arrowGroup.add(arrowShaft);
+    arrowGroup.add(arrowHead);
+    scene.add(arrowGroup);
 
     function updateAimLine() {
       const show = !menuOpen && state.phase === "AIM";
+      arrowGroup.visible = show;
+      if (!show) return;
+
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
-      const distZ = state.ballZStart;
-      const tTotal = 0.85;
-      const filledCount = state.charging ? Math.round(state.power * DOT_COUNT) : 0;
+      const pwr = state.charging ? Math.max(0.15, state.power) : 0.42;
+      const length = 2.6 + pwr * 8.2;
 
-      for (let i = 0; i < DOT_COUNT; i++) {
-        const dot = aimDots[i];
-        dot.visible = show;
-        if (!show) continue;
+      const colorHex = !state.charging
+        ? 0xf8fafc
+        : state.power < 0.55
+          ? 0x4ade80
+          : state.power < 0.85
+            ? 0xfacc15
+            : 0xf87171;
 
-        const frac = (i + 1) / DOT_COUNT;
-        const z = state.ballZStart - distZ * frac;
-        const x = state.ballXStart + (state.aimX - state.ballXStart) * frac + curve * frac * (1 - frac) * 1.15;
-        let y = 0.14;
-        if (!h.isLow) {
-          y = 0.18 + h.vy * frac * tTotal - 0.5 * 9.8 * Math.pow(frac * tTotal, 2);
-          if (y < 0.16) y = 0.16;
-        }
-        dot.position.set(x, y, z);
+      arrowShaftMat.color.setHex(colorHex);
+      arrowHeadMat.color.setHex(colorHex);
 
-        if (state.charging && i < filledCount) {
-          dot.material.color.setHex(state.power < 0.55 ? 0x4ade80 : state.power < 0.85 ? 0xfacc15 : 0xf87171);
-          dot.scale.setScalar(1.38);
-          dot.material.opacity = 1.0;
-        } else {
-          dot.material.color.setHex(0xffffff);
-          dot.scale.setScalar(0.95);
-          dot.material.opacity = state.charging ? 0.35 : 0.88;
-        }
-      }
+      const dirX = (state.aimX - state.ballXStart) / Math.max(4, state.ballZStart) - curve * 0.04;
+      const dirY = h.isLow ? 0.02 : Math.min(0.45, h.vy * 0.045 * (0.5 + pwr * 0.8));
+      const dir = new THREE.Vector3(dirX, dirY, -1).normalize();
+
+      const startPos = new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart);
+      arrowShaft.scale.set(1, length, 1);
+      arrowShaft.position.copy(dir).multiplyScalar(length * 0.5);
+
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
+      arrowGroup.position.copy(startPos);
+      arrowGroup.quaternion.copy(quat);
+
+      arrowShaft.position.set(0, 0, -length * 0.5);
+      arrowShaft.rotation.set(Math.PI / 2, 0, 0);
+      arrowHead.position.set(0, 0, -length - 0.25);
+      arrowHead.rotation.set(-Math.PI / 2, 0, 0);
     }
 
     const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false, rot: 0 };
@@ -1168,9 +1173,11 @@
       ballShadow.position.set(state.ballXStart, 0.02, state.ballZStart);
       ballVel.set(0, 0, 0);
 
+      // Jogador inteiro visível, levemente recuado e ao lado da bola (referência 2)
       kickerMat.map = kickerTextures.back;
-      kicker.position.set(state.ballXStart - 0.45, 0.95, state.ballZStart + 1.05);
-      kickerShadow.position.set(state.ballXStart - 0.45, 0.02, state.ballZStart + 1.05);
+      kicker.scale.set(1.75, 2.15, 1);
+      kicker.position.set(state.ballXStart + 1.45, 1.08, state.ballZStart + 1.9);
+      kickerShadow.position.set(state.ballXStart + 1.45, 0.02, state.ballZStart + 1.9);
 
       gkPhysics.x = 0;
       gkPhysics.y = 0;
@@ -1196,8 +1203,9 @@
         });
       }
 
-      camera.position.set(state.ballXStart * 0.6, 3.15, state.ballZStart + 5.6);
-      camera.lookAt(state.ballXStart * 0.25, 1.35, 1.0);
+      // Câmera mais recuada para mostrar o jogador inteiro e o gol amplo
+      camera.position.set(state.ballXStart * 0.35, 3.65, state.ballZStart + 9.2);
+      camera.lookAt(state.ballXStart * 0.15, 1.45, 0.4);
 
       updateHUD();
       updateAimLine();
@@ -1258,13 +1266,19 @@
 
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
-      const pwr = Math.max(0.32, state.power);
-      const speedZ = 15 + pwr * 14;
+      const pwr = Math.max(0.15, Math.min(1, state.power));
+      const speedZ = 10 + pwr * 26;
       const tEst = state.ballZStart / speedZ;
 
       ballVel.z = -speedZ;
       ballVel.x = (state.aimX - state.ballXStart) / tEst - curve * 0.42;
-      ballVel.y = h.isLow ? 0.0 : h.vy * (0.72 + pwr * 0.42);
+
+      if (h.isLow) {
+        ballVel.y = 0.0;
+      } else {
+        const powerLift = pwr > 0.85 ? 1.15 + (pwr - 0.85) * 1.6 : 0.45 + pwr * 0.8;
+        ballVel.y = h.vy * powerLift;
+      }
 
       if (wallActive) wallJumpVy = 5.4;
 
@@ -1447,7 +1461,7 @@
         if (holdRight) state.aimX = Math.min(4.3, state.aimX + dt * 4.4);
 
         if (state.charging) {
-          state.power += state.powerDir * dt * 1.45;
+          state.power += state.powerDir * dt * 1.05;
           if (state.power >= 1) { state.power = 1; state.powerDir = -1; }
           if (state.power <= 0.1) { state.power = 0.1; state.powerDir = 1; }
         }
@@ -1501,8 +1515,8 @@
           gkShadow.position.set(gkPhysics.x, 0.02, 0.35);
         }
 
-        camera.position.z = THREE.MathUtils.lerp(camera.position.z, state.ballZStart + 2.6, dt * 1.5);
-        camera.lookAt(ball.position.x * 0.25, 1.25, 0.5);
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, state.ballZStart + 4.2, dt * 1.5);
+        camera.lookAt(ball.position.x * 0.2, 1.35, 0.4);
 
         if (state.phase === "FLIGHT" && !state.goalPending && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
           if (Math.abs(ball.position.x - gkPhysics.x) < 0.92 && Math.abs(ball.position.y - (gkPhysics.y + 0.85)) < 0.95) {
