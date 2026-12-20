@@ -474,7 +474,7 @@
 
         <div class="hud-top">
           <div class="hud-chip" id="hudMode">FALTA</div>
-          <div class="hud-chip" id="hudWeather" style="display: none;">🌦️ SOL</div>
+          <div class="hud-chip" id="hudWeather" style="display: none;">🌇 PÔR DO SOL</div>
           <div class="hud-chip">GOLOS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
           <div class="hud-chip">SEQ: <span id="hudStreak">0</span></div>
         </div>
@@ -743,7 +743,7 @@
       goalPending: false,
       wallChecked: false,
       crowdCelebrate: 0,
-      isRaining: false, // Chuva dinâmica
+      isRaining: false,
       rainIntensity: 0.0,
       rainBannerShown: false
     };
@@ -756,7 +756,6 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
     const scene = new THREE.Scene();
-    // Céu de Pôr do Sol (Sunset warm gradient)
     scene.background = new THREE.Color(0xd94e34);
     scene.fog = new THREE.Fog(0x8a3333, 40, 105);
 
@@ -764,10 +763,9 @@
 
     scene.add(new THREE.AmbientLight(0xffddbc, 0.82));
     const sun = new THREE.DirectionalLight(0xff8a43, 0.95);
-    sun.position.set(5, 12, -25); // Sol baixo no horizonte
+    sun.position.set(5, 12, -25);
     scene.add(sun);
 
-    // Globo solar no horizonte ao fundo
     const sunSphere = new THREE.Mesh(
       new THREE.SphereGeometry(3.5, 24, 24),
       new THREE.MeshBasicMaterial({ color: 0xffdf7a, transparent: true, opacity: 0.85 })
@@ -775,7 +773,6 @@
     sunSphere.position.set(-6, 8, -42);
     scene.add(sunSphere);
 
-    // Refletores do Estádio (Stadium floodlights turning on)
     function createFloodlight(x, y, z) {
       const g = new THREE.Group();
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 12, 8), new THREE.MeshLambertMaterial({ color: 0x334155 }));
@@ -850,7 +847,6 @@
     track.position.set(0, 0.005, -2.1);
     scene.add(track);
 
-    // Arquibancadas estruturadas e preenchidas
     const standGroup = new THREE.Group();
     const tierColors = [0x1e1b4b, 0x1e152a, 0x110c1c];
     for (let t = 0; t < 4; t++) {
@@ -894,7 +890,6 @@
     standGroup.add(board);
     scene.add(standGroup);
 
-    // Torcida densa na arquibancada
     const crowdItems = [];
     const crowdGeo = new THREE.SphereGeometry(0.2, 6, 6);
     const crowdColors = [0xf87171, 0xfacc15, 0xffffff, 0x34d399, 0xfb923c, 0x60a5fa, 0xa78bfa];
@@ -1057,7 +1052,6 @@
 
     let netShake = 0;
 
-    // Sistema de Partículas de Chuva (3D Rain Effect)
     const rainCount = 450;
     const rainGeo = new THREE.BufferGeometry();
     const rainPos = new Float32Array(rainCount * 3);
@@ -1350,9 +1344,7 @@
 
     function loadAnimeSheet(src) {
       const img = new Image();
-      img.onload = () => {
-        applyAnimeSheet(img);
-      };
+      img.onload = () => applyAnimeSheet(img);
       img.src = `${src}?v=${Date.now()}`;
     }
 
@@ -1367,7 +1359,6 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
-    // Seta de trajetória sem esfera/bola na ponta
     const arrowGroup = new THREE.Group();
     const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
     const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
@@ -1470,7 +1461,6 @@
       netShake = 0;
       netBack.position.z = -GOAL_DEPTH;
 
-      // Sorteio de chuva dinâmica ("Do nada uma chuva")
       if (!menuOpen) {
         const rand = Math.random();
         if (rand < 0.28) {
@@ -1628,15 +1618,13 @@
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
       const pwr = Math.max(0.15, Math.min(1, state.power));
-      
-      // Sob chuva, bola fica mais rápida e escorregadia
+
       const rainSpeedBoost = state.isRaining ? 1.16 : 1.0;
       const speedZ = (10 + pwr * 26) * rainSpeedBoost;
       const tEst = state.ballZStart / speedZ;
 
       ballVel.z = -speedZ;
-      // Desvio extra pela chuva
-      const rainSkid = state.isRaining ? (Math.random() - 0.5) * 1.6 : 0;
+      const rainSkid = state.isRaining ? THREE.MathUtils.clamp((Math.random() - 0.5) * 0.7, -0.35, 0.35) : 0;
       ballVel.x = (state.aimX - state.ballXStart) / tEst - curve * 0.42 + rainSkid;
 
       if (h.isLow) {
@@ -1651,7 +1639,6 @@
 
       if (wallActive) wallJumpVy = 5.4;
 
-      // Na chuva, reação do goleiro pode atrasar ou escorregar (25% chance)
       const slipChance = state.isRaining && Math.random() < 0.28;
       const gkReactMultiplier = slipChance ? 0.65 : 1.0;
 
@@ -1681,6 +1668,11 @@
     function finishKick(text, cls, isGoal) {
       state.phase = "RESULT";
       state.resultTimer = 2.1;
+
+      if (!isGoal) {
+        ballVel.x *= 0.15;
+        ballVel.z *= 0.15;
+      }
 
       if (isGoal) {
         state.goals++;
@@ -1828,13 +1820,12 @@
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 
-      // Animação de Partículas de Chuva
       if (state.isRaining) {
         rainMat.opacity = THREE.MathUtils.lerp(rainMat.opacity, 0.65, dt * 2.0);
         const positions = rainGeo.attributes.position.array;
         for (let i = 0; i < rainCount; i++) {
           positions[i * 3 + 1] -= rainVelocities[i] * dt;
-          positions[i * 3] += Math.sin(elapsed + i) * 0.12 * dt; // Vento sutil
+          positions[i * 3] += Math.sin(elapsed + i) * 0.12 * dt;
           if (positions[i * 3 + 1] < 0.05) {
             positions[i * 3 + 1] = Math.random() * 18 + 2;
             positions[i * 3] = (Math.random() - 0.5) * 36;
@@ -1883,19 +1874,21 @@
         const h = HEIGHTS[state.heightIdx];
         const curve = CURVES[state.curveIdx].spin;
 
-        ballVel.x += curve * dt;
+        if (ball.position.z > 0.4) {
+          ballVel.x += curve * dt;
+        }
         if (!h.isLow) ballVel.y -= 9.8 * dt;
         ball.position.addScaledVector(ballVel, dt);
 
         if (ball.position.y < 0.18) {
           ball.position.y = 0.18;
           if (!h.isLow) {
-            // No chão molhado da chuva, bola desliza com menos perda de velocidade Z e rebate baixo
             const wetBounce = state.isRaining ? -0.28 : -0.45;
             ballVel.y *= wetBounce;
-            if (state.isRaining) {
-              ballVel.z *= 0.94; // desliza escorregando
-            }
+            ballVel.z *= state.isRaining ? 0.90 : 0.85;
+            ballVel.x *= state.isRaining ? 0.78 : 0.70;
+          } else {
+            ballVel.x *= 0.85;
           }
         }
         ballShadow.position.set(ball.position.x, 0.02, ball.position.z);
@@ -1972,7 +1965,8 @@
         if (state.phase === "FLIGHT" && state.goalPending) {
           if (ball.position.z <= -GOAL_DEPTH + 0.25) {
             ball.position.z = -GOAL_DEPTH + 0.25;
-            ballVel.multiplyScalar(0.2);
+            ball.position.x = THREE.MathUtils.clamp(ball.position.x, -GOAL_W / 2 + 0.25, GOAL_W / 2 - 0.25);
+            ballVel.set(0, 0, 0);
             state.goalPending = false;
             if (state.scoredLow) finishKick("GOLAÇOOOO!!!", "low", true);
             else finishKick("GOL !!!", "goal", true);
