@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="icon" href="data:," />
   <title>Mestre da Bola — Edição Portátil</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
@@ -722,7 +723,6 @@
     });
     scene.add(wallGroup);
 
-    // Carrega sprites_anime.jpg (3 linhas: linha 0 = camisa 10, linha 1 = goleiro, linha 2 = barreira)
     function applyAnimeSheet(img) {
       const cols = 8;
       const rows = 3;
@@ -749,31 +749,19 @@
       }
     }
 
-    function loadAnimeSheet(candidates) {
-      if (!candidates.length) return;
-      const [src, ...rest] = candidates;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => applyAnimeSheet(img);
-      img.onerror = () => loadAnimeSheet(rest);
-      img.src = src;
-    }
-
     function loadAnimeSheet(src) {
       const img = new Image();
-        img.onload = () => {
-          console.log("Sprites carregadas:", img.width, "x", img.height);
-          applyAnimeSheet(img);
-        };
-        img.onerror = () => {
-          console.error("Erro ao carregar:", src);
-        };
-        img.src = src + "?v=3";
-      }
-    
-        loadAnimeSheet("sprites_anime.jpg");
-    
+      img.onload = () => {
+        console.log("Sprites carregadas:", img.width, "x", img.height);
+        applyAnimeSheet(img);
+      };
+      img.onerror = () => {
+        console.error("Falha ao descodificar/carregar:", img.src);
+      };
+      img.src = `${src}?v=${Date.now()}`;
+    }
 
+    loadAnimeSheet("sprites_anime.jpg");
 
     const ball = new THREE.Mesh(
       new THREE.SphereGeometry(0.18, 16, 16),
