@@ -723,31 +723,50 @@
     });
     scene.add(wallGroup);
 
-    function applyAnimeSheet(img) {
-      const cols = 8;
-      const rows = 3;
-      const cw = Math.floor(img.width / cols);
-      const ch = Math.floor(img.height / rows);
-
-      kickerTextures.back  = removeWhiteBg(img, 0 * cw, 0, cw, ch);
-      kickerTextures.kick  = removeWhiteBg(img, 5 * cw, 0, cw, ch);
-      kickerTextures.cheer = removeWhiteBg(img, 7 * cw, 0, cw, ch);
-      kickerMat.map = kickerTextures.back;
-      kickerMat.needsUpdate = true;
-
-      gkTextures.idle  = removeWhiteBg(img, 0 * cw, ch, cw, ch);
-      gkTextures.diveL = removeWhiteBg(img, 1 * cw, ch, cw, ch);
-      gkTextures.diveR = removeWhiteBg(img, 2 * cw, ch, cw, ch);
-      gkTextures.jump  = removeWhiteBg(img, 3 * cw, ch, cw, ch);
-      gkTextures.down  = removeWhiteBg(img, 4 * cw, ch, cw, ch);
-      gkMat.map = gkTextures.idle;
-      gkMat.needsUpdate = true;
-
-      for (let i = 0; i < 4; i++) {
-        wallPlayers[i].sp.material.map = removeWhiteBg(img, i * cw, 2 * ch, cw, ch);
-        wallPlayers[i].sp.material.needsUpdate = true;
+      function applyAnimeSheet(img) {
+        const rows = 3;
+        const ch = img.height / rows;
+      
+        // Em folhas 3xN onde a largura total não é múltiplo exato de 8 células iguais,
+        // calculamos a largura de referência a partir da altura da linha (aspecto ~0.82–0.92).
+        const estCols = Math.max(4, Math.round(img.width / (ch * 0.88)));
+        const cw = img.width / estCols;
+        const padX = Math.max(1, Math.round(cw * 0.04));
+        const padY = Math.max(1, Math.round(ch * 0.03));
+      
+        const crop = (col, row) => {
+          const sx = Math.max(0, Math.round(col * cw + padX));
+          const sy = Math.max(0, Math.round(row * ch + padY));
+          const sw = Math.max(1, Math.min(img.width - sx, Math.round(cw - padX * 2)));
+          const sh = Math.max(1, Math.min(img.height - sy, Math.round(ch - padY * 2)));
+          return removeWhiteBg(img, sx, sy, sw, sh);
+        };
+      
+        const maxCol = estCols - 1;
+      
+        kickerTextures.back  = crop(0, 0);
+        kickerTextures.kick  = crop(Math.min(5, maxCol), 0);
+        kickerTextures.cheer = crop(Math.min(7, maxCol), 0);
+        kickerMat.map = kickerTextures.back;
+        kickerMat.needsUpdate = true;
+      
+        gkTextures.idle  = crop(0, 1);
+        gkTextures.diveL = crop(Math.min(1, maxCol), 1);
+        gkTextures.diveR = crop(Math.min(2, maxCol), 1);
+        gkTextures.jump  = crop(Math.min(3, maxCol), 1);
+        gkTextures.down  = crop(Math.min(4, maxCol), 1);
+        gkMat.map = gkTextures.idle;
+        gkMat.needsUpdate = true;
+      
+        // Barreira: espaçamento horizontal ligeiramente maior para não encavalar
+        for (let i = 0; i < wallPlayers.length; i++) {
+          const col = Math.min(i, maxCol);
+          wallPlayers[i].sp.material.map = crop(col, 2);
+          wallPlayers[i].sp.material.needsUpdate = true;
+          wallPlayers[i].sp.scale.set(1.52, 1.85, 1);
+        }
       }
-    }
+
 
     function loadAnimeSheet(src) {
       const img = new Image();
@@ -873,11 +892,11 @@
       if (wallActive) {
         wallZ = state.ballZStart - 8.2;
         wallX = state.ballXStart * 0.55 + (state.ballXStart >= 0 ? -0.9 : 0.9);
-        wallPlayers.forEach((p, i) => {
-          const ox = (i - 1.5) * 0.85;
-          p.sp.position.set(wallX + ox, 0.92, wallZ);
-          p.sh.position.set(wallX + ox, 0.02, wallZ);
-        });
+      wallPlayers.forEach((p, i) => {
+        const ox = (i - 1.5) * 1.05;
+        p.sp.position.set(wallX + ox, 0.92, wallZ);
+        p.sh.position.set(wallX + ox, 0.02, wallZ);
+      });
       }
 
       camera.position.set(state.ballXStart * 0.6, 3.15, state.ballZStart + 5.6);
