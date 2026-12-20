@@ -759,7 +759,20 @@
       img.src = src;
     }
 
-    loadAnimeSheet(["sprites_anime.jpg", "sprites_anime.jpg"]);
+       function loadAnimeSheet(src) {
+      const img = new Image();
+      img.onload = () => {
+        console.log("Sprites carregadas:", img.width, "x", img.height);
+        applyAnimeSheet(img);
+      };
+      img.onerror = (e) => {
+        console.error("Erro ao carregar:", src, e);
+      };
+      img.src = src + "?v=3";
+    }
+    
+      loadAnimeSheet("sprites_anime.jpg");
+
 
     const ball = new THREE.Mesh(
       new THREE.SphereGeometry(0.18, 16, 16),
