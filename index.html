@@ -449,7 +449,8 @@
       resultTimer: 0,
       ballZStart: 18,
       ballXStart: 0,
-      scoredLow: false
+      scoredLow: false,
+      crowdCelebrate: 0
     };
 
     const canvas = document.getElementById("gameCanvas");
@@ -458,12 +459,12 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b1728);
-    scene.fog = new THREE.Fog(0x0b1728, 32, 80);
+    scene.fog = new THREE.Fog(0x0b1728, 34, 85);
 
-    const camera = new THREE.PerspectiveCamera(46, 4 / 3, 0.1, 120);
+    const camera = new THREE.PerspectiveCamera(46, 4 / 3, 0.1, 140);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-    const sun = new THREE.DirectionalLight(0xfff4d6, 0.9);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.88));
+    const sun = new THREE.DirectionalLight(0xfff4d6, 0.92);
     sun.position.set(10, 22, 16);
     scene.add(sun);
 
@@ -492,7 +493,7 @@
     }
 
     const field = new THREE.Mesh(
-      new THREE.PlaneGeometry(42, 60),
+      new THREE.PlaneGeometry(46, 64),
       new THREE.MeshLambertMaterial({ map: makeGrassTexture() })
     );
     field.rotation.x = -Math.PI / 2;
@@ -514,25 +515,183 @@
     addLine(0.14, 5.5, 3.8, 2.75);
     addLine(22, 0.14, 0, 0);
 
-    const stand = new THREE.Mesh(
-      new THREE.BoxGeometry(44, 7, 2),
-      new THREE.MeshLambertMaterial({ color: 0x162238 })
+    // Arquibancada em 3 degraus + mureta de publicidade
+    const standGroup = new THREE.Group();
+    const tierColors = [0x1a2742, 0x141f36, 0x0f172a];
+    for (let t = 0; t < 3; t++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(52, 2.4, 3.2),
+        new THREE.MeshLambertMaterial({ color: tierColors[t] })
+      );
+      step.position.set(0, 1.2 + t * 2.1, -4.6 - t * 2.5);
+      standGroup.add(step);
+    }
+    const board = new THREE.Mesh(
+      new THREE.BoxGeometry(28, 1.1, 0.35),
+      new THREE.MeshLambertMaterial({ color: 0x0f172a })
     );
-    stand.position.set(0, 3.5, -6.5);
-    scene.add(stand);
+    board.position.set(0, 0.55, -2.7);
+    standGroup.add(board);
+    scene.add(standGroup);
 
-    const crowdGeo = new THREE.SphereGeometry(0.18, 6, 6);
-    const crowdColors = [0xf87171, 0x60a5fa, 0xfacc15, 0xffffff, 0x34d399];
-    for (let r = 0; r < 3; r++) {
-      for (let i = -18; i <= 18; i += 1.4) {
+    // Placar eletrônico ao fundo (atualizado dinamicamente)
+    const scoreCanvas = document.createElement("canvas");
+    scoreCanvas.width = 512;
+    scoreCanvas.height = 160;
+    const scoreCtx = scoreCanvas.getContext("2d");
+    const scoreTex = new THREE.CanvasTexture(scoreCanvas);
+    scoreTex.minFilter = THREE.LinearFilter;
+
+    function updateScoreboard(highlightGoal = false) {
+      const g = scoreCtx;
+      g.fillStyle = "#070d19";
+      g.fillRect(0, 0, 512, 160);
+      g.strokeStyle = highlightGoal ? "#4ade80" : "#facc15";
+      g.lineWidth = 6;
+      g.strokeRect(6, 6, 500, 148);
+
+      g.fillStyle = "#94a3b8";
+      g.font = "bold 20px monospace";
+      g.textAlign = "center";
+      g.fillText("RDOM STADIUM • " + MODES[state.modeIdx], 256, 38);
+
+      g.fillStyle = highlightGoal ? "#4ade80" : "#facc15";
+      g.font = "bold 52px monospace";
+      g.fillText(`GOLOS ${state.goals}/${state.shots}`, 256, 102);
+
+      g.fillStyle = "#38bdf8";
+      g.font = "bold 22px monospace";
+      g.fillText(`SEQ ${state.streak}`, 256, 138);
+
+      scoreTex.needsUpdate = true;
+    }
+    updateScoreboard(false);
+
+    const scoreboard = new THREE.Mesh(
+      new THREE.PlaneGeometry(11.5, 3.6),
+      new THREE.MeshBasicMaterial({ map: scoreTex })
+    );
+    scoreboard.position.set(0, 8.9, -9.8);
+    scene.add(scoreboard);
+
+    // Torcida animada nos 3 degraus
+    const crowdItems = [];
+    const crowdGeo = new THREE.SphereGeometry(0.22, 6, 6);
+    const crowdColors = [0xf87171, 0x60a5fa, 0xfacc15, 0xffffff, 0x34d399, 0xc084fc];
+    for (let t = 0; t < 3; t++) {
+      const baseY = 2.65 + t * 2.1;
+      const baseZ = -4.2 - t * 2.5;
+      for (let x = -22; x <= 22; x += 1.55) {
+        if (Math.abs(x) < 5.6 && t === 2) continue; // espaço livre para o placar
         const dot = new THREE.Mesh(
           crowdGeo,
-          new THREE.MeshBasicMaterial({ color: crowdColors[(Math.abs(Math.round(i)) + r) % crowdColors.length] })
+          new THREE.MeshBasicMaterial({ color: crowdColors[(Math.abs(Math.round(x * 10)) + t) % crowdColors.length] })
         );
-        dot.position.set(i + (Math.random() - 0.5) * 0.4, 2.2 + r * 1.4, -5.3 + r * 0.05);
+        dot.position.set(x + (Math.random() - 0.5) * 0.35, baseY, baseZ);
         scene.add(dot);
+        crowdItems.push({ mesh: dot, baseY, phase: Math.random() * Math.PI * 2 });
       }
     }
+
+    // 6 Easter Eggs de animes e cultura pop na arquibancada
+    function makeEasterEggTexture(type) {
+      const c = document.createElement("canvas");
+      c.width = 96;
+      c.height = 112;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, 96, 112);
+
+      // Corpo base
+      const bodyMap = {
+        saiyan:  { shirt: "#f97316", accent: "#1d4ed8", hair: "#facc15", style: "spikes" },
+        ninja:   { shirt: "#166534", accent: "#94a3b8", hair: "#0f172a", style: "headband" },
+        saint:   { shirt: "#eab308", accent: "#fef08a", hair: "#fef08a", style: "helm" },
+        pirate:  { shirt: "#dc2626", accent: "#facc15", hair: "#111827", style: "strawhat" },
+        bat:     { shirt: "#1e293b", accent: "#facc15", hair: "#090d16", style: "ears" },
+        mecha:   { shirt: "#6b21a8", accent: "#22c55e", hair: "#a855f7", style: "visor" }
+      };
+      const cfg = bodyMap[type] || bodyMap.saiyan;
+
+      g.fillStyle = cfg.shirt;
+      g.fillRect(24, 62, 48, 38);
+      g.strokeStyle = "#000";
+      g.lineWidth = 3;
+      g.strokeRect(24, 62, 48, 38);
+
+      // Cabeça
+      g.fillStyle = type === "mecha" ? "#7e22ce" : "#f1c27d";
+      g.beginPath();
+      g.arc(48, 42, 20, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      // Olhos / viseira
+      if (cfg.style === "visor") {
+        g.fillStyle = "#22c55e";
+        g.fillRect(33, 37, 30, 8);
+      } else {
+        g.fillStyle = "#0f172a";
+        g.fillRect(38, 40, 5, 6);
+        g.fillRect(53, 40, 5, 6);
+      }
+
+      // Detalhes icônicos
+      if (cfg.style === "spikes") {
+        g.fillStyle = cfg.hair;
+        g.beginPath();
+        g.moveTo(22, 34); g.lineTo(30, 6); g.lineTo(42, 24);
+        g.lineTo(48, 2);  g.lineTo(56, 24); g.lineTo(68, 8); g.lineTo(74, 34);
+        g.closePath(); g.fill(); g.stroke();
+      } else if (cfg.style === "headband") {
+        g.fillStyle = cfg.accent;
+        g.fillRect(28, 24, 40, 9);
+        g.fillStyle = "#1e3a8a";
+        g.fillRect(42, 26, 12, 5);
+      } else if (cfg.style === "helm") {
+        g.fillStyle = cfg.accent;
+        g.beginPath();
+        g.arc(48, 36, 23, Math.PI, 0);
+        g.fill(); g.stroke();
+        g.fillStyle = "#ef4444";
+        g.fillRect(44, 6, 8, 14);
+      } else if (cfg.style === "strawhat") {
+        g.fillStyle = "#eab308";
+        g.fillRect(12, 26, 72, 7);
+        g.beginPath(); g.arc(48, 26, 20, Math.PI, 0); g.fill(); g.stroke();
+        g.fillStyle = "#dc2626";
+        g.fillRect(28, 21, 40, 5);
+      } else if (cfg.style === "ears") {
+        g.fillStyle = "#090d16";
+        g.beginPath();
+        g.moveTo(30, 28); g.lineTo(25, 8); g.lineTo(40, 22);
+        g.moveTo(66, 28); g.lineTo(71, 8); g.lineTo(56, 22);
+        g.fill();
+        g.fillStyle = "#facc15";
+        g.beginPath(); g.ellipse(48, 76, 11, 6, 0, 0, Math.PI * 2); g.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      return tex;
+    }
+
+    const easterEggDefs = [
+      { id: "saiyan", x: -16.5, y: 3.55, z: -4.05 },
+      { id: "ninja",  x: -9.2,  y: 5.65, z: -6.55 },
+      { id: "saint",  x: -12.5, y: 3.55, z: -4.05 },
+      { id: "pirate", x: 9.4,   y: 5.65, z: -6.55 },
+      { id: "bat",    x: 13.0,  y: 3.55, z: -4.05 },
+      { id: "mecha",  x: 17.2,  y: 3.55, z: -4.05 }
+    ];
+    const easterEggs = easterEggDefs.map((def) => {
+      const sp = new THREE.Sprite(
+        new THREE.SpriteMaterial({ map: makeEasterEggTexture(def.id), transparent: true })
+      );
+      sp.scale.set(1.5, 1.75, 1);
+      sp.position.set(def.x, def.y, def.z);
+      scene.add(sp);
+      return { sp, baseY: def.y };
+    });
 
     const GOAL_W = 7.32;
     const GOAL_H = 2.44;
@@ -728,86 +887,81 @@
     });
     scene.add(wallGroup);
 
-  function detectRowSprites(img, sy, sh, bgThreshold = 232) {
-  const c = document.createElement("canvas");
-  c.width = img.width;
-  c.height = Math.round(sh);
-  const g = c.getContext("2d");
-  g.drawImage(img, 0, Math.round(sy), img.width, Math.round(sh), 0, 0, img.width, Math.round(sh));
+    function detectRowSprites(img, sy, sh, bgThreshold = 232) {
+      const c = document.createElement("canvas");
+      c.width = img.width;
+      c.height = Math.round(sh);
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, Math.round(sy), img.width, Math.round(sh), 0, 0, img.width, Math.round(sh));
 
-  const data = g.getImageData(0, 0, c.width, c.height).data;
-  const colHasPixel = new Uint8Array(c.width);
+      const data = g.getImageData(0, 0, c.width, c.height).data;
+      const colHasPixel = new Uint8Array(c.width);
 
-  for (let x = 0; x < c.width; x++) {
-    for (let y = 0; y < c.height; y++) {
-      const i = (y * c.width + x) * 4;
-      const r = data[i], gr = data[i + 1], b = data[i + 2];
-      // Se não for fundo branco, marca esta coluna como parte de um boneco
-      if (!(r > bgThreshold && gr > bgThreshold && b > bgThreshold)) {
-        colHasPixel[x] = 1;
-        break;
+      for (let x = 0; x < c.width; x++) {
+        for (let y = 0; y < c.height; y++) {
+          const i = (y * c.width + x) * 4;
+          const r = data[i], gr = data[i + 1], b = data[i + 2];
+          if (!(r > bgThreshold && gr > bgThreshold && b > bgThreshold)) {
+            colHasPixel[x] = 1;
+            break;
+          }
+        }
+      }
+
+      const boxes = [];
+      let inSprite = false;
+      let startX = 0;
+      for (let x = 0; x < c.width; x++) {
+        if (colHasPixel[x] && !inSprite) {
+          inSprite = true;
+          startX = x;
+        } else if (!colHasPixel[x] && inSprite) {
+          inSprite = false;
+          const w = x - startX;
+          if (w > 18) boxes.push({ x: startX, w });
+        }
+      }
+      if (inSprite && c.width - startX > 18) {
+        boxes.push({ x: startX, w: c.width - startX });
+      }
+      return boxes;
+    }
+
+    function applyAnimeSheet(img) {
+      const rows = 3;
+      const ch = img.height / rows;
+      const cropBox = (sx, sy, sw, sh) => removeWhiteBg(img, sx, sy, sw, sh);
+
+      const row0 = detectRowSprites(img, 0, ch);
+      if (row0.length >= 1) {
+        kickerTextures.back  = cropBox(row0[0].x, 0, row0[0].w, ch);
+        kickerTextures.kick  = cropBox(row0[Math.min(5, row0.length - 1)].x, 0, row0[Math.min(5, row0.length - 1)].w, ch);
+        kickerTextures.cheer = cropBox(row0[row0.length - 1].x, 0, row0[row0.length - 1].w, ch);
+        kickerMat.map = kickerTextures.back;
+        kickerMat.needsUpdate = true;
+      }
+
+      const row1 = detectRowSprites(img, ch, ch);
+      if (row1.length >= 1) {
+        gkTextures.idle  = cropBox(row1[0].x, ch, row1[0].w, ch);
+        gkTextures.diveL = cropBox(row1[Math.min(1, row1.length - 1)].x, ch, row1[Math.min(1, row1.length - 1)].w, ch);
+        gkTextures.diveR = cropBox(row1[Math.min(2, row1.length - 1)].x, ch, row1[Math.min(2, row1.length - 1)].w, ch);
+        gkTextures.jump  = cropBox(row1[Math.min(3, row1.length - 1)].x, ch, row1[Math.min(3, row1.length - 1)].w, ch);
+        gkTextures.down  = cropBox(row1[Math.min(4, row1.length - 1)].x, ch, row1[Math.min(4, row1.length - 1)].w, ch);
+        gkMat.map = gkTextures.idle;
+        gkMat.needsUpdate = true;
+      }
+
+      const row2 = detectRowSprites(img, 2 * ch, ch);
+      for (let i = 0; i < wallPlayers.length; i++) {
+        if (!row2[i]) break;
+        const tex = cropBox(row2[i].x, 2 * ch, row2[i].w, ch);
+        wallPlayers[i].sp.material.map = tex;
+        wallPlayers[i].sp.material.needsUpdate = true;
+        const aspect = row2[i].w / ch;
+        wallPlayers[i].sp.scale.set(1.85 * aspect, 1.85, 1);
       }
     }
-  }
-
-  const boxes = [];
-  let inSprite = false;
-  let startX = 0;
-  for (let x = 0; x < c.width; x++) {
-    if (colHasPixel[x] && !inSprite) {
-      inSprite = true;
-      startX = x;
-    } else if (!colHasPixel[x] && inSprite) {
-      inSprite = false;
-      const w = x - startX;
-      if (w > 18) boxes.push({ x: startX, w }); // ignora pontinhos de ruído
-    }
-  }
-  if (inSprite && c.width - startX > 18) {
-    boxes.push({ x: startX, w: c.width - startX });
-  }
-  return boxes;
-}
-
-function applyAnimeSheet(img) {
-  const rows = 3;
-  const ch = img.height / rows;
-  const cropBox = (sx, sy, sw, sh) => removeWhiteBg(img, sx, sy, sw, sh);
-
-  // Linha 0: batedor
-  const row0 = detectRowSprites(img, 0, ch);
-  if (row0.length >= 1) {
-    kickerTextures.back  = cropBox(row0[0].x, 0, row0[0].w, ch);
-    kickerTextures.kick  = cropBox(row0[Math.min(5, row0.length - 1)].x, 0, row0[Math.min(5, row0.length - 1)].w, ch);
-    kickerTextures.cheer = cropBox(row0[row0.length - 1].x, 0, row0[row0.length - 1].w, ch);
-    kickerMat.map = kickerTextures.back;
-    kickerMat.needsUpdate = true;
-  }
-
-  // Linha 1: guarda-redes
-  const row1 = detectRowSprites(img, ch, ch);
-  if (row1.length >= 1) {
-    gkTextures.idle  = cropBox(row1[0].x, ch, row1[0].w, ch);
-    gkTextures.diveL = cropBox(row1[Math.min(1, row1.length - 1)].x, ch, row1[Math.min(1, row1.length - 1)].w, ch);
-    gkTextures.diveR = cropBox(row1[Math.min(2, row1.length - 1)].x, ch, row1[Math.min(2, row1.length - 1)].w, ch);
-    gkTextures.jump  = cropBox(row1[Math.min(3, row1.length - 1)].x, ch, row1[Math.min(3, row1.length - 1)].w, ch);
-    gkTextures.down  = cropBox(row1[Math.min(4, row1.length - 1)].x, ch, row1[Math.min(4, row1.length - 1)].w, ch);
-    gkMat.map = gkTextures.idle;
-    gkMat.needsUpdate = true;
-  }
-
-  // Linha 2: barreira (pega os 4 primeiros bonecos reais encontrados)
-  const row2 = detectRowSprites(img, 2 * ch, ch);
-  for (let i = 0; i < wallPlayers.length; i++) {
-    if (!row2[i]) break;
-    const tex = cropBox(row2[i].x, 2 * ch, row2[i].w, ch);
-    wallPlayers[i].sp.material.map = tex;
-    wallPlayers[i].sp.material.needsUpdate = true;
-    const aspect = row2[i].w / ch;
-    wallPlayers[i].sp.scale.set(1.85 * aspect, 1.85, 1);
-  }
-}
-
 
     function loadAnimeSheet(src) {
       const img = new Image();
@@ -954,6 +1108,7 @@ function applyAnimeSheet(img) {
       document.getElementById("hudStreak").textContent = state.streak;
       document.getElementById("hudHeight").textContent = HEIGHTS[state.heightIdx].key;
       document.getElementById("hudCurve").textContent = CURVES[state.curveIdx].key;
+      updateScoreboard(state.crowdCelebrate > 0);
     }
 
     function showBanner(text, cls) {
@@ -1008,6 +1163,7 @@ function applyAnimeSheet(img) {
       if (isGoal) {
         state.goals++;
         state.streak++;
+        state.crowdCelebrate = 1.8;
         kickerMat.map = kickerTextures.cheer;
         gkMat.map = gkTextures.down;
         playTone(440, 0.15, "square", 0.08, 660);
@@ -1114,6 +1270,21 @@ function applyAnimeSheet(img) {
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+
+      if (state.crowdCelebrate > 0) {
+        state.crowdCelebrate = Math.max(0, state.crowdCelebrate - dt);
+        updateScoreboard(state.crowdCelebrate > 0);
+      }
+
+      const amp = state.crowdCelebrate > 0 ? 0.55 : 0.14;
+      const speed = state.crowdCelebrate > 0 ? 15 : 4.5;
+      crowdItems.forEach((c) => {
+        c.mesh.position.y = c.baseY + Math.abs(Math.sin(elapsed * speed + c.phase)) * amp;
+      });
+      easterEggs.forEach((ee, idx) => {
+        ee.sp.position.y = ee.baseY + Math.abs(Math.sin(elapsed * (speed * 0.9) + idx)) * (amp * 1.15);
+      });
 
       if (state.phase === "AIM") {
         if (holdLeft) state.aimX = Math.max(-4.3, state.aimX - dt * 4.4);
@@ -1193,9 +1364,9 @@ function applyAnimeSheet(img) {
             finishKick("TRAVE!", "miss", false);
           } else if (inX && inY) {
             if (state.scoredLow) finishKick("POR BAIXO! 🔥", "low", true);
-            else finishKick("GOL!", "goal", true);
+            else finishKick("GOL!!!", "goal", true);
           } else {
-            finishKick("PARA FORA!", "miss", false);
+            finishKick("PARA FORA!!!", "miss", false);
           }
         }
 
