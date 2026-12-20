@@ -728,6 +728,7 @@
       ballXStart: 0,
       scoredLow: false,
       goalPending: false,
+      wallChecked: false,
       crowdCelebrate: 0
     };
 
@@ -1398,6 +1399,7 @@
       state.flightTime = 0;
       state.scoredLow = false;
       state.goalPending = false;
+      state.wallChecked = false;
       netShake = 0;
       netBack.position.z = -GOAL_DEPTH;
 
@@ -1511,6 +1513,7 @@
       if (menuOpen || state.phase !== "AIM") return;
       state.phase = "FLIGHT";
       state.flightTime = 0;
+      state.wallChecked = false;
       state.shots++;
       updateHUD();
 
@@ -1526,7 +1529,10 @@
       if (h.isLow) {
         ballVel.y = 0.0;
       } else {
-        const powerLift = pwr > 0.85 ? 1.15 + (pwr - 0.85) * 1.6 : 0.45 + pwr * 0.8;
+        const wallBoost = wallActive
+          ? (h.key === "ÂNGULO" ? 1.42 : h.key === "MEIA" ? 1.28 : 1.04)
+          : 1.0;
+        const powerLift = (0.72 + pwr * 0.62) * wallBoost;
         ballVel.y = h.vy * powerLift;
       }
 
@@ -1757,12 +1763,18 @@
             p.sp.position.y = 0.92 + wallJumpY;
           });
 
-          if (Math.abs(ball.position.z - wallZ) < 0.45 && Math.abs(ball.position.x - wallX) < 1.85) {
-            if (ball.position.y > wallJumpY + 0.05 && ball.position.y < wallJumpY + 1.75) {
-              ballVel.z *= -0.35;
-              finishKick("BARREIRA!", "miss", false);
-            } else if (ball.position.y <= wallJumpY + 0.05 && wallJumpY > 0.25) {
-              state.scoredLow = true;
+          if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
+            state.wallChecked = true;
+            const wallTop = wallJumpY + 1.55;
+            const hitWallX = Math.abs(ball.position.x - wallX) < 1.55;
+
+            if (hitWallX) {
+              if (ball.position.y > 0.22 && ball.position.y < wallTop) {
+                ballVel.z *= -0.35;
+                finishKick("BARREIRA!", "miss", false);
+              } else if (ball.position.y <= 0.22 && wallJumpY > 0.35) {
+                state.scoredLow = true;
+              }
             }
           }
         }
@@ -1819,7 +1831,7 @@
             ballVel.multiplyScalar(0.2);
             state.goalPending = false;
             if (state.scoredLow) finishKick("GOLAÇOOOO!!!", "low", true);
-            else finishKick("GOOOOL!!!", "goal", true);
+            else finishKick("GOL !!!", "goal", true);
           }
         }
 
