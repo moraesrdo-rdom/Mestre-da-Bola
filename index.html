@@ -462,21 +462,124 @@
 
   <script>
     let audioCtx = null;
-    function playTone(freq, dur, type = "sine", vol = 0.08, endFreq = null) {
+    function getAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
+    }
+
+    function noiseBuffer(ctx, duration) {
+      const length = Math.max(1, Math.floor(ctx.sampleRate * duration));
+      const buf = ctx.createBuffer(1, length, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+      return buf;
+    }
+
+    function sfxWhistle() {
       try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
-        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        const ctx = getAudio();
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        const gain = ctx.createGain();
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(2820, now);
+        lfo.frequency.setValueAtTime(34, now);
+        lfoGain.gain.setValueAtTime(95, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
+        gain.gain.setValueAtTime(0.08, now + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
         osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + dur);
+        gain.connect(ctx.destination);
+
+        lfo.start(now);
+        osc.start(now);
+        lfo.stop(now + 0.23);
+        osc.stop(now + 0.23);
+      } catch (e) {}
+    }
+
+    function sfxKickImpact(power = 0.7) {
+      try {
+        const ctx = getAudio();
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(120 + power * 70, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        gain.gain.setValueAtTime(0.18 + power * 0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.17);
+
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer(ctx, 0.07);
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.value = 1100;
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.12, now);
+        nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        src.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function sfxCrowdRoar(duration = 1.4, peak = 0.16) {
+      try {
+        const ctx = getAudio();
+        const now = ctx.currentTime;
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer(ctx, duration);
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(650, now);
+        filter.frequency.linearRampToValueAtTime(1150, now + duration * 0.25);
+        filter.Q.value = 0.7;
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(peak, now + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function sfxPostClang() {
+      try {
+        const ctx = getAudio();
+        const now = ctx.currentTime;
+        [540, 815, 1290].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "square";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.05 / (i + 1), now);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.29);
+        });
       } catch (e) {}
     }
 
@@ -1084,15 +1187,12 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
-    // Seta dinâmica de mira e força (substitui os pontinhos)
+    // Seta curva 3D dinâmica (mostra mira, curva ESQ/RETO/DIR e força)
     const arrowGroup = new THREE.Group();
     const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 });
     const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 });
-    const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 10), arrowShaftMat);
-    arrowShaft.rotation.x = Math.PI / 2;
-    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 12), arrowHeadMat);
-    arrowHead.rotation.x = -Math.PI / 2;
-    arrowGroup.add(arrowShaft);
+    let arrowTube = null;
+    const arrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 12), arrowHeadMat);
     arrowGroup.add(arrowHead);
     scene.add(arrowGroup);
 
@@ -1102,9 +1202,9 @@
       if (!show) return;
 
       const h = HEIGHTS[state.heightIdx];
-      const curve = CURVES[state.curveIdx].spin;
-      const pwr = state.charging ? Math.max(0.15, state.power) : 0.42;
-      const length = 2.6 + pwr * 8.2;
+      const curveSpin = CURVES[state.curveIdx].spin;
+      const pwr = state.charging ? Math.max(0.15, state.power) : 0.45;
+      const length = 3.2 + pwr * 8.2;
 
       const colorHex = !state.charging
         ? 0xf8fafc
@@ -1117,22 +1217,36 @@
       arrowShaftMat.color.setHex(colorHex);
       arrowHeadMat.color.setHex(colorHex);
 
-      const dirX = (state.aimX - state.ballXStart) / Math.max(4, state.ballZStart) - curve * 0.04;
-      const dirY = h.isLow ? 0.02 : Math.min(0.45, h.vy * 0.045 * (0.5 + pwr * 0.8));
-      const dir = new THREE.Vector3(dirX, dirY, -1).normalize();
+      const aimDeltaX = THREE.MathUtils.clamp((state.aimX - state.ballXStart) * 0.48, -3.4, 3.4);
+      const liftY = h.isLow ? 0.04 : Math.min(2.4, h.vy * 0.16 * (0.55 + pwr * 0.75));
+      const curveBend = -curveSpin * 0.34 * (0.55 + pwr * 0.65);
 
-      const startPos = new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart);
-      arrowShaft.scale.set(1, length, 1);
-      arrowShaft.position.copy(dir).multiplyScalar(length * 0.5);
+      const p0 = new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart);
+      const p1 = new THREE.Vector3(
+        state.ballXStart + aimDeltaX * 0.45 + curveBend * 0.75,
+        0.22 + liftY * 0.55,
+        state.ballZStart - length * 0.5
+      );
+      const p2 = new THREE.Vector3(
+        state.ballXStart + aimDeltaX + curveBend * 0.35,
+        0.22 + liftY,
+        state.ballZStart - length
+      );
 
-      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), dir);
-      arrowGroup.position.copy(startPos);
-      arrowGroup.quaternion.copy(quat);
+      const curve = new THREE.CatmullRomCurve3([p0, p1, p2]);
+      if (arrowTube) {
+        arrowGroup.remove(arrowTube);
+        arrowTube.geometry.dispose();
+      }
+      const radius = 0.055 + (state.charging ? pwr * 0.045 : 0);
+      const tubeGeo = new THREE.TubeGeometry(curve, 18, radius, 8, false);
+      arrowTube = new THREE.Mesh(tubeGeo, arrowShaftMat);
+      arrowGroup.add(arrowTube);
 
-      arrowShaft.position.set(0, 0, -length * 0.5);
-      arrowShaft.rotation.set(Math.PI / 2, 0, 0);
-      arrowHead.position.set(0, 0, -length - 0.25);
-      arrowHead.rotation.set(-Math.PI / 2, 0, 0);
+      const tip = curve.getPoint(1);
+      const tangent = curve.getTangent(1).normalize();
+      arrowHead.position.copy(tip).addScaledVector(tangent, 0.22);
+      arrowHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     }
 
     const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false, rot: 0 };
@@ -1173,7 +1287,6 @@
       ballShadow.position.set(state.ballXStart, 0.02, state.ballZStart);
       ballVel.set(0, 0, 0);
 
-      // Jogador inteiro visível, levemente recuado e ao lado da bola (referência 2)
       kickerMat.map = kickerTextures.back;
       kicker.scale.set(1.75, 2.15, 1);
       kicker.position.set(state.ballXStart + 1.45, 1.08, state.ballZStart + 1.9);
@@ -1203,9 +1316,12 @@
         });
       }
 
-      // Câmera mais recuada para mostrar o jogador inteiro e o gol amplo
       camera.position.set(state.ballXStart * 0.35, 3.65, state.ballZStart + 9.2);
       camera.lookAt(state.ballXStart * 0.15, 1.45, 0.4);
+
+      if (!menuOpen && mode !== "PÊNALTI") {
+        sfxWhistle();
+      }
 
       updateHUD();
       updateAimLine();
@@ -1227,7 +1343,7 @@
       state.crowdCelebrate = 0;
       menuOpen = false;
       document.getElementById("modeMenu").style.display = "none";
-      playTone(520, 0.08, "triangle", 0.06, 680);
+      sfxWhistle();
       setupKick();
     }
 
@@ -1299,7 +1415,7 @@
       }
 
       kickerMat.map = kickerTextures.kick;
-      playTone(150, 0.16, "triangle", 0.14, 55);
+      sfxKickImpact(pwr);
       updateAimLine();
     }
 
@@ -1313,7 +1429,7 @@
         state.crowdCelebrate = 2.0;
         kickerMat.map = kickerTextures.cheer;
         gkMat.map = gkTextures.down;
-        playTone(440, 0.15, "square", 0.08, 660);
+        sfxCrowdRoar(cls === "low" ? 1.8 : 1.35, cls === "low" ? 0.22 : 0.16);
         if (cls === "low") {
           narrate("Golaaaaço! Por baixo da barreira!", 1.25, 1.05);
         } else {
@@ -1321,14 +1437,19 @@
         }
       } else {
         state.streak = 0;
-        playTone(220, 0.28, "sawtooth", 0.08, 95);
-        if (text.includes("DEFENDEU")) {
+        if (text.includes("TRAVE")) {
+          sfxPostClang();
+          narrate("Na trave!", 1.1, 1.12);
+        } else if (text.includes("DEFENDEU")) {
+          sfxKickImpact(0.45);
+          sfxCrowdRoar(0.55, 0.07);
           narrate("Defendeu o goleiro!", 1.0, 1.12);
         } else if (text.includes("BARREIRA")) {
+          sfxKickImpact(0.5);
+          sfxCrowdRoar(0.5, 0.06);
           narrate("Bateu na barreira!", 0.95, 1.12);
-        } else if (text.includes("TRAVE")) {
-          narrate("Na trave!", 1.1, 1.12);
         } else {
+          sfxCrowdRoar(0.45, 0.05);
           narrate("Pra fora!", 0.95, 1.1);
         }
       }
@@ -1353,7 +1474,7 @@
     document.getElementById("btnUp").addEventListener("click", () => {
       if (menuOpen || state.phase !== "AIM") return;
       state.heightIdx = Math.min(HEIGHTS.length - 1, state.heightIdx + 1);
-      playTone(340, 0.06, "square", 0.04);
+      sfxKickImpact(0.18);
       updateHUD();
       updateAimLine();
     });
@@ -1361,7 +1482,7 @@
     document.getElementById("btnDown").addEventListener("click", () => {
       if (menuOpen || state.phase !== "AIM") return;
       state.heightIdx = Math.max(0, state.heightIdx - 1);
-      playTone(260, 0.06, "square", 0.04);
+      sfxKickImpact(0.14);
       updateHUD();
       updateAimLine();
     });
@@ -1369,7 +1490,7 @@
     document.getElementById("btnB").addEventListener("click", () => {
       if (menuOpen || state.phase !== "AIM") return;
       state.curveIdx = (state.curveIdx + 1) % CURVES.length;
-      playTone(420, 0.07, "sine", 0.05);
+      sfxKickImpact(0.22);
       updateHUD();
       updateAimLine();
     });
