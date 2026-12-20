@@ -155,7 +155,7 @@
       background: rgba(8, 12, 20, 0.86);
       border-top: 2px solid var(--accent);
       border-bottom: 2px solid var(--accent);
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 900;
       letter-spacing: 2px;
       color: #fff;
@@ -175,6 +175,55 @@
     .banner.save { color: #60a5fa; border-color: #60a5fa; }
     .banner.miss { color: #f87171; border-color: #f87171; }
     .banner.low  { color: #facc15; border-color: #facc15; }
+
+    .mode-menu {
+      position: absolute;
+      inset: 0;
+      z-index: 12;
+      background: rgba(7, 13, 25, 0.93);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 14px;
+      text-align: center;
+    }
+
+    .mode-menu-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: var(--accent);
+    }
+
+    .mode-menu-sub {
+      font-size: 10px;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
+    .menu-mode-btn {
+      width: 196px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      cursor: pointer;
+      border-radius: 6px;
+      background: #141d2f;
+      color: #f8fafc;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+
+    .menu-mode-btn:active {
+      transform: scale(0.97);
+    }
+
+    .menu-mode-btn.penalty { border: 2px solid #ffcc00; }
+    .menu-mode-btn.freekick { border: 2px solid #4ade80; }
+    .menu-mode-btn.campaign { border: 2px solid #38bdf8; }
 
     .brand-bar {
       display: flex;
@@ -356,7 +405,18 @@
           <div class="hud-chip">CURVA: <span id="hudCurve">RETO</span></div>
         </div>
 
-        <div class="banner" id="banner">GOLO!</div>
+        <div class="banner" id="banner">
+          <img id="bannerBall" alt="" style="width:22px;height:22px;vertical-align:-4px;margin-right:6px;display:none;" />
+          <span id="bannerText">GOLO!</span>
+        </div>
+
+        <div class="mode-menu" id="modeMenu">
+          <div class="mode-menu-title">MESTRE DA BOLA 3D</div>
+          <div class="mode-menu-sub">ESCOLHA O MODO DE JOGO</div>
+          <button type="button" data-mode="1" class="menu-mode-btn penalty">PÊNALTI</button>
+          <button type="button" data-mode="0" class="menu-mode-btn freekick">FALTA</button>
+          <button type="button" data-mode="2" class="menu-mode-btn campaign">CAMPANHA</button>
+        </div>
       </div>
     </div>
 
@@ -420,7 +480,15 @@
       } catch (e) {}
     }
 
-    const MODES = ["FALTA", "PÊNALTI", "DESAFIO"];
+    const BALL_ICON_SRC = "data:image/svg+xml;utf8," + encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+      '<circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#111" stroke-width="2"/>' +
+      '<polygon points="12,6.5 16.5,10 14.8,15.5 9.2,15.5 7.5,10" fill="#111"/>' +
+      '<path d="M12 1.5v5M21.5 9l-5 1M18 20.5l-3.2-5M6 20.5l3.2-5M2.5 9l5 1" stroke="#111" stroke-width="1.8"/>' +
+      '</svg>'
+    );
+
+    const MODES = ["FALTA", "PÊNALTI", "CAMPANHA"];
     const HEIGHTS = [
       { key: "POR BAIXO", vy: 0.0,  isLow: true  },
       { key: "RASTEIRA",  vy: 2.3,  isLow: false },
@@ -444,7 +512,7 @@
       charging: false,
       power: 0,
       powerDir: 1,
-      phase: "AIM",
+      phase: "MENU",
       flightTime: 0,
       resultTimer: 0,
       ballZStart: 18,
@@ -452,6 +520,9 @@
       scoredLow: false,
       crowdCelebrate: 0
     };
+
+    let menuOpen = true;
+    let bannerTimeout = null;
 
     const canvas = document.getElementById("gameCanvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -515,7 +586,6 @@
     addLine(0.14, 5.5, 3.8, 2.75);
     addLine(22, 0.14, 0, 0);
 
-    // Arquibancada em 3 degraus + mureta de publicidade
     const standGroup = new THREE.Group();
     const tierColors = [0x1a2742, 0x141f36, 0x0f172a];
     for (let t = 0; t < 3; t++) {
@@ -534,7 +604,6 @@
     standGroup.add(board);
     scene.add(standGroup);
 
-    // Placar eletrônico ao fundo (atualizado dinamicamente)
     const scoreCanvas = document.createElement("canvas");
     scoreCanvas.width = 512;
     scoreCanvas.height = 160;
@@ -574,7 +643,6 @@
     scoreboard.position.set(0, 8.9, -9.8);
     scene.add(scoreboard);
 
-    // Torcida animada nos 3 degraus
     const crowdItems = [];
     const crowdGeo = new THREE.SphereGeometry(0.22, 6, 6);
     const crowdColors = [0xf87171, 0x60a5fa, 0xfacc15, 0xffffff, 0x34d399, 0xc084fc];
@@ -582,7 +650,7 @@
       const baseY = 2.65 + t * 2.1;
       const baseZ = -4.2 - t * 2.5;
       for (let x = -22; x <= 22; x += 1.55) {
-        if (Math.abs(x) < 5.6 && t === 2) continue; // espaço livre para o placar
+        if (Math.abs(x) < 5.6 && t === 2) continue;
         const dot = new THREE.Mesh(
           crowdGeo,
           new THREE.MeshBasicMaterial({ color: crowdColors[(Math.abs(Math.round(x * 10)) + t) % crowdColors.length] })
@@ -593,7 +661,6 @@
       }
     }
 
-    // 6 Easter Eggs de animes e cultura pop na arquibancada
     function makeEasterEggTexture(type) {
       const c = document.createElement("canvas");
       c.width = 96;
@@ -601,7 +668,6 @@
       const g = c.getContext("2d");
       g.clearRect(0, 0, 96, 112);
 
-      // Corpo base
       const bodyMap = {
         saiyan:  { shirt: "#f97316", accent: "#1d4ed8", hair: "#facc15", style: "spikes" },
         ninja:   { shirt: "#166534", accent: "#94a3b8", hair: "#0f172a", style: "headband" },
@@ -618,14 +684,12 @@
       g.lineWidth = 3;
       g.strokeRect(24, 62, 48, 38);
 
-      // Cabeça
       g.fillStyle = type === "mecha" ? "#7e22ce" : "#f1c27d";
       g.beginPath();
       g.arc(48, 42, 20, 0, Math.PI * 2);
       g.fill();
       g.stroke();
 
-      // Olhos / viseira
       if (cfg.style === "visor") {
         g.fillStyle = "#22c55e";
         g.fillRect(33, 37, 30, 8);
@@ -635,7 +699,6 @@
         g.fillRect(53, 40, 5, 6);
       }
 
-      // Detalhes icônicos
       if (cfg.style === "spikes") {
         g.fillStyle = cfg.hair;
         g.beginPath();
@@ -998,7 +1061,7 @@
     }
 
     function updateAimLine() {
-      const show = state.phase === "AIM";
+      const show = !menuOpen && state.phase === "AIM";
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
       const distZ = state.ballZStart;
@@ -1041,7 +1104,7 @@
 
     function setupKick() {
       const mode = MODES[state.modeIdx];
-      state.phase = "AIM";
+      state.phase = menuOpen ? "MENU" : "AIM";
       state.charging = false;
       state.power = 0;
       state.powerDir = 1;
@@ -1052,9 +1115,10 @@
         state.ballZStart = 11.0;
         state.ballXStart = 0;
         wallActive = false;
-      } else if (mode === "DESAFIO") {
-        state.ballZStart = 15 + Math.random() * 6;
-        state.ballXStart = (Math.random() - 0.5) * 6;
+      } else if (mode === "CAMPANHA") {
+        const stage = Math.min(4, Math.floor(state.goals / 2));
+        state.ballZStart = 19.5 - stage * 1.4;
+        state.ballXStart = ((stage % 2 === 0 ? -1 : 1) * Math.min(2.6, stage * 0.7));
         wallActive = true;
       } else {
         state.ballZStart = 18.0;
@@ -1101,6 +1165,30 @@
       updateAimLine();
     }
 
+    function openModeMenu() {
+      menuOpen = true;
+      state.charging = false;
+      state.phase = "MENU";
+      document.getElementById("modeMenu").style.display = "flex";
+      updateAimLine();
+    }
+
+    function selectMode(idx) {
+      state.modeIdx = idx;
+      state.goals = 0;
+      state.shots = 0;
+      state.streak = 0;
+      state.crowdCelebrate = 0;
+      menuOpen = false;
+      document.getElementById("modeMenu").style.display = "none";
+      playTone(520, 0.08, "triangle", 0.06, 680);
+      setupKick();
+    }
+
+    document.querySelectorAll(".menu-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => selectMode(Number(btn.dataset.mode)));
+    });
+
     function updateHUD() {
       document.getElementById("hudMode").textContent = MODES[state.modeIdx];
       document.getElementById("hudGoals").textContent = state.goals;
@@ -1111,14 +1199,20 @@
       updateScoreboard(state.crowdCelebrate > 0);
     }
 
-    function showBanner(text, cls) {
+    function showBanner(text, cls, showBall = false) {
       const b = document.getElementById("banner");
-      b.textContent = text;
+      const txt = document.getElementById("bannerText");
+      const img = document.getElementById("bannerBall");
+      txt.textContent = text;
+      img.src = BALL_ICON_SRC;
+      img.style.display = showBall ? "inline-block" : "none";
       b.className = "banner show " + cls;
-      setTimeout(() => b.classList.remove("show"), 1500);
+      clearTimeout(bannerTimeout);
+      bannerTimeout = setTimeout(() => b.classList.remove("show"), 1500);
     }
 
     function launchBall() {
+      if (menuOpen || state.phase !== "AIM") return;
       state.phase = "FLIGHT";
       state.flightTime = 0;
       state.shots++;
@@ -1172,7 +1266,7 @@
         playTone(220, 0.28, "sawtooth", 0.08, 95);
       }
       updateHUD();
-      showBanner(text, cls);
+      showBanner(text, cls, cls === "low");
     }
 
     let holdLeft = false;
@@ -1190,7 +1284,7 @@
     bindHold(document.getElementById("btnRight"), () => holdRight = true, () => holdRight = false);
 
     document.getElementById("btnUp").addEventListener("click", () => {
-      if (state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       state.heightIdx = Math.min(HEIGHTS.length - 1, state.heightIdx + 1);
       playTone(340, 0.06, "square", 0.04);
       updateHUD();
@@ -1198,7 +1292,7 @@
     });
 
     document.getElementById("btnDown").addEventListener("click", () => {
-      if (state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       state.heightIdx = Math.max(0, state.heightIdx - 1);
       playTone(260, 0.06, "square", 0.04);
       updateHUD();
@@ -1206,7 +1300,7 @@
     });
 
     document.getElementById("btnB").addEventListener("click", () => {
-      if (state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       state.curveIdx = (state.curveIdx + 1) % CURVES.length;
       playTone(420, 0.07, "sine", 0.05);
       updateHUD();
@@ -1216,7 +1310,7 @@
     const btnA = document.getElementById("btnA");
     btnA.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      if (state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       btnA.classList.add("active");
       state.charging = true;
       state.power = 0.08;
@@ -1230,13 +1324,11 @@
     });
 
     document.getElementById("btnMode").addEventListener("click", () => {
-      state.modeIdx = (state.modeIdx + 1) % MODES.length;
-      state.goals = 0; state.shots = 0; state.streak = 0;
-      setupKick();
+      openModeMenu();
     });
 
     document.getElementById("btnReset").addEventListener("click", () => {
-      state.goals = 0; state.shots = 0; state.streak = 0;
+      state.goals = 0; state.shots = 0; state.streak = 0; state.crowdCelebrate = 0;
       setupKick();
     });
 
@@ -1247,11 +1339,14 @@
       if (e.code === "ArrowUp" || e.code === "KeyW") document.getElementById("btnUp").click();
       if (e.code === "ArrowDown" || e.code === "KeyS") document.getElementById("btnDown").click();
       if (e.code === "KeyC" || e.code === "KeyB") document.getElementById("btnB").click();
-      if (e.code === "Space" && state.phase === "AIM") {
+      if (e.code === "Space" && !menuOpen && state.phase === "AIM") {
         e.preventDefault();
         state.charging = true;
         state.power = 0.08;
         state.powerDir = 1;
+      }
+      if (e.code === "Escape" && !menuOpen) {
+        openModeMenu();
       }
     });
 
@@ -1266,6 +1361,7 @@
 
     const clock = new THREE.Clock();
     setupKick();
+    openModeMenu();
 
     function animate() {
       requestAnimationFrame(animate);
@@ -1286,7 +1382,7 @@
         ee.sp.position.y = ee.baseY + Math.abs(Math.sin(elapsed * (speed * 0.9) + idx)) * (amp * 1.15);
       });
 
-      if (state.phase === "AIM") {
+      if (!menuOpen && state.phase === "AIM") {
         if (holdLeft) state.aimX = Math.max(-4.3, state.aimX - dt * 4.4);
         if (holdRight) state.aimX = Math.min(4.3, state.aimX + dt * 4.4);
 
@@ -1298,7 +1394,7 @@
         updateAimLine();
       }
 
-      if (state.phase === "FLIGHT") {
+      if (!menuOpen && state.phase === "FLIGHT") {
         state.flightTime += dt;
         const h = HEIGHTS[state.heightIdx];
         const curve = CURVES[state.curveIdx].spin;
@@ -1363,10 +1459,10 @@
           if (hitPost) {
             finishKick("TRAVE!", "miss", false);
           } else if (inX && inY) {
-            if (state.scoredLow) finishKick("GOOOOOOLLLLLL !!! ⚽⚽⚽", "low", true);
-            else finishKick("GOL!!!", "goal", true);
+            if (state.scoredLow) finishKick("POR BAIXO!", "low", true);
+            else finishKick("GOLO!", "goal", true);
           } else {
-            finishKick("PARA FORA!!!", "miss", false);
+            finishKick("PARA FORA!", "miss", false);
           }
         }
 
@@ -1375,7 +1471,7 @@
         }
       }
 
-      if (state.phase === "RESULT") {
+      if (!menuOpen && state.phase === "RESULT") {
         state.resultTimer -= dt;
         if (state.resultTimer <= 0) setupKick();
       }
