@@ -102,7 +102,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
-      background: #38bdf8;
+      background: #f97316;
       border-radius: 6px;
       overflow: hidden;
       border: 2px solid #000;
@@ -123,16 +123,16 @@
       justify-content: space-between;
       align-items: center;
       padding: 5px 8px;
-      background: linear-gradient(to bottom, rgba(15, 23, 42, 0.48), rgba(15, 23, 42, 0));
+      background: linear-gradient(to bottom, rgba(15, 23, 42, 0.55), rgba(15, 23, 42, 0));
       font-size: 10.5px;
       font-weight: bold;
       pointer-events: none;
-      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
       z-index: 4;
     }
 
     .hud-chip {
-      background: rgba(15, 23, 42, 0.62);
+      background: rgba(15, 23, 42, 0.68);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       border: 1px solid rgba(255, 255, 255, 0.22);
@@ -143,6 +143,17 @@
 
     .hud-chip span {
       color: var(--accent);
+    }
+
+    .hud-chip.weather-tag {
+      background: rgba(217, 70, 239, 0.7);
+      border-color: #f472b6;
+      animation: pulse 1.5s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.9; }
+      50% { opacity: 1; transform: scale(1.02); }
     }
 
     .hud-bottom {
@@ -206,7 +217,7 @@
       transform: translateY(-50%) scale(0.9);
       text-align: center;
       padding: 10px 8px;
-      background: rgba(8, 12, 20, 0.86);
+      background: rgba(8, 12, 20, 0.88);
       border-top: 2px solid var(--accent);
       border-bottom: 2px solid var(--accent);
       font-size: 22px;
@@ -229,6 +240,7 @@
     .banner.save { color: #60a5fa; border-color: #60a5fa; }
     .banner.miss { color: #f87171; border-color: #f87171; }
     .banner.low  { color: #facc15; border-color: #facc15; }
+    .banner.storm { color: #38bdf8; border-color: #38bdf8; font-size: 16px; }
 
     .mode-menu {
       position: absolute;
@@ -462,6 +474,7 @@
 
         <div class="hud-top">
           <div class="hud-chip" id="hudMode">FALTA</div>
+          <div class="hud-chip" id="hudWeather" style="display: none;">🌦️ SOL</div>
           <div class="hud-chip">GOLOS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
           <div class="hud-chip">SEQ: <span id="hudStreak">0</span></div>
         </div>
@@ -729,7 +742,10 @@
       scoredLow: false,
       goalPending: false,
       wallChecked: false,
-      crowdCelebrate: 0
+      crowdCelebrate: 0,
+      isRaining: false, // Chuva dinâmica
+      rainIntensity: 0.0,
+      rainBannerShown: false
     };
 
     let menuOpen = true;
@@ -740,15 +756,44 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x38bdf8);
-    scene.fog = new THREE.Fog(0x7dd3fc, 48, 115);
+    // Céu de Pôr do Sol (Sunset warm gradient)
+    scene.background = new THREE.Color(0xd94e34);
+    scene.fog = new THREE.Fog(0x8a3333, 40, 105);
 
     const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 150);
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.96));
-    const sun = new THREE.DirectionalLight(0xfffbeb, 0.88);
-    sun.position.set(10, 24, 16);
+    scene.add(new THREE.AmbientLight(0xffddbc, 0.82));
+    const sun = new THREE.DirectionalLight(0xff8a43, 0.95);
+    sun.position.set(5, 12, -25); // Sol baixo no horizonte
     scene.add(sun);
+
+    // Globo solar no horizonte ao fundo
+    const sunSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(3.5, 24, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffdf7a, transparent: true, opacity: 0.85 })
+    );
+    sunSphere.position.set(-6, 8, -42);
+    scene.add(sunSphere);
+
+    // Refletores do Estádio (Stadium floodlights turning on)
+    function createFloodlight(x, y, z) {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 12, 8), new THREE.MeshLambertMaterial({ color: 0x334155 }));
+      pole.position.set(x, y + 6, z);
+      g.add(pole);
+
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.6), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+      head.position.set(x, y + 12, z);
+      g.add(head);
+
+      const light = new THREE.DirectionalLight(0xffecc2, 0.4);
+      light.position.set(x, y + 12, z);
+      light.target.position.set(0, 0, 0);
+      g.add(light);
+      scene.add(g);
+    }
+    createFloodlight(-24, 0, -4);
+    createFloodlight(24, 0, -4);
 
     function resize() {
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -765,7 +810,7 @@
       c.height = 256;
       const g = c.getContext("2d");
       for (let i = 0; i < 8; i++) {
-        g.fillStyle = i % 2 === 0 ? "#1f7a38" : "#258c42";
+        g.fillStyle = i % 2 === 0 ? "#1b662d" : "#227736";
         g.fillRect(0, i * 32, 256, 32);
       }
       const tex = new THREE.CanvasTexture(c);
@@ -799,18 +844,19 @@
 
     const track = new THREE.Mesh(
       new THREE.PlaneGeometry(52, 4.2),
-      new THREE.MeshLambertMaterial({ color: 0xd97706 })
+      new THREE.MeshLambertMaterial({ color: 0xb45309 })
     );
     track.rotation.x = -Math.PI / 2;
     track.position.set(0, 0.005, -2.1);
     scene.add(track);
 
+    // Arquibancadas estruturadas e preenchidas
     const standGroup = new THREE.Group();
-    const tierColors = [0x1e3a8a, 0x1d4ed8, 0x2563eb];
-    for (let t = 0; t < 3; t++) {
+    const tierColors = [0x1e1b4b, 0x1e152a, 0x110c1c];
+    for (let t = 0; t < 4; t++) {
       const step = new THREE.Mesh(
         new THREE.BoxGeometry(56, 2.4, 3.2),
-        new THREE.MeshLambertMaterial({ color: tierColors[t] })
+        new THREE.MeshLambertMaterial({ color: tierColors[Math.min(t, tierColors.length - 1)] })
       );
       step.position.set(0, 1.2 + t * 2.1, -5.2 - t * 2.5);
       standGroup.add(step);
@@ -848,23 +894,24 @@
     standGroup.add(board);
     scene.add(standGroup);
 
+    // Torcida densa na arquibancada
     const crowdItems = [];
     const crowdGeo = new THREE.SphereGeometry(0.2, 6, 6);
-    const crowdColors = [0xf87171, 0xfacc15, 0xffffff, 0x34d399, 0xfb923c];
-    for (let t = 0; t < 3; t++) {
+    const crowdColors = [0xf87171, 0xfacc15, 0xffffff, 0x34d399, 0xfb923c, 0x60a5fa, 0xa78bfa];
+    for (let t = 0; t < 4; t++) {
       const baseY = 2.65 + t * 2.1;
       const baseZ = -4.8 - t * 2.5;
-      for (let x = -22; x <= 22; x += 2.2) {
-        if (Math.abs(x) < 5.6 && t === 2) continue;
+      for (let x = -24; x <= 24; x += 1.4) {
+        if (Math.abs(x) < 5.2 && t === 3) continue;
         const dot = new THREE.Mesh(
           crowdGeo,
           new THREE.MeshBasicMaterial({
-            color: crowdColors[(Math.abs(Math.round(x * 10)) + t) % crowdColors.length],
+            color: crowdColors[(Math.abs(Math.round(x * 12)) + t) % crowdColors.length],
             transparent: true,
-            opacity: 0.65
+            opacity: 0.72
           })
         );
-        dot.position.set(x + (Math.random() - 0.5) * 0.35, baseY, baseZ);
+        dot.position.set(x + (Math.random() - 0.5) * 0.25, baseY, baseZ);
         scene.add(dot);
         crowdItems.push({ mesh: dot, baseY, phase: Math.random() * Math.PI * 2 });
       }
@@ -1009,6 +1056,29 @@
     scene.add(netRight);
 
     let netShake = 0;
+
+    // Sistema de Partículas de Chuva (3D Rain Effect)
+    const rainCount = 450;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    const rainVelocities = new Float32Array(rainCount);
+
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 36;
+      rainPos[i * 3 + 1] = Math.random() * 18 + 2;
+      rainPos[i * 3 + 2] = Math.random() * 24 - 2;
+      rainVelocities[i] = Math.random() * 12 + 16;
+    }
+
+    rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+    const rainMat = new THREE.PointsMaterial({
+      color: 0x93c5fd,
+      size: 0.12,
+      transparent: true,
+      opacity: 0.0
+    });
+    const rainParticles = new THREE.Points(rainGeo, rainMat);
+    scene.add(rainParticles);
 
     function removeWhiteBg(img, sx, sy, sw, sh) {
       const safeX = Math.max(0, Math.min(img.width - 1, Math.round(sx)));
@@ -1281,11 +1351,7 @@
     function loadAnimeSheet(src) {
       const img = new Image();
       img.onload = () => {
-        console.log("Sprites carregadas:", img.width, "x", img.height);
         applyAnimeSheet(img);
-      };
-      img.onerror = () => {
-        console.error("Falha ao descodificar/carregar:", img.src);
       };
       img.src = `${src}?v=${Date.now()}`;
     }
@@ -1301,7 +1367,7 @@
     scene.add(ballShadow);
     const ballVel = new THREE.Vector3();
 
-    // Linha de mira termina apenas com uma seta 3D (sem esfera/bola na ponta)
+    // Seta de trajetória sem esfera/bola na ponta
     const arrowGroup = new THREE.Group();
     const arrowShaftMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.94 });
     const arrowHeadMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.98 });
@@ -1404,6 +1470,43 @@
       netShake = 0;
       netBack.position.z = -GOAL_DEPTH;
 
+      // Sorteio de chuva dinâmica ("Do nada uma chuva")
+      if (!menuOpen) {
+        const rand = Math.random();
+        if (rand < 0.28) {
+          if (!state.isRaining) {
+            state.isRaining = true;
+            state.rainIntensity = 0.85;
+            state.rainBannerShown = true;
+            showBanner("DO NADA... CHUVA! BOLA ESCORREGADIA!", "storm", false);
+            narrate("Olha a chuva! O campo está molhado e a bola escorregadia!", 1.15, 1.05);
+          }
+        } else if (rand > 0.85 && state.isRaining) {
+          state.isRaining = false;
+          state.rainIntensity = 0.0;
+          showBanner("A CHUVA PASSOU!", "low", false);
+        }
+      }
+
+      const weatherTag = document.getElementById("hudWeather");
+      if (state.isRaining) {
+        weatherTag.style.display = "inline-block";
+        weatherTag.textContent = "🌧️ CHUVA";
+        weatherTag.className = "hud-chip weather-tag";
+        scene.background.setHex(0x3b4252);
+        scene.fog.color.setHex(0x2e3440);
+        sun.color.setHex(0x708090);
+        sunSphere.visible = false;
+      } else {
+        weatherTag.style.display = "inline-block";
+        weatherTag.textContent = "🌇 PÔR DO SOL";
+        weatherTag.className = "hud-chip";
+        scene.background.setHex(0xd94e34);
+        scene.fog.color.setHex(0x8a3333);
+        sun.color.setHex(0xff8a43);
+        sunSphere.visible = true;
+      }
+
       if (mode === "PÊNALTI") {
         state.ballZStart = 11.0;
         state.ballXStart = 0;
@@ -1414,7 +1517,6 @@
         state.ballXStart = ((stage % 2 === 0 ? -1 : 1) * Math.min(2.6, stage * 0.7));
         wallActive = true;
       } else {
-        // Modo FALTA: sorteia lado e distância a cada cobrança
         const side = (Math.random() < 0.5 ? -1 : 1);
         const offset = Math.random() < 0.22 ? 0 : (0.9 + Math.random() * 2.5);
         state.ballXStart = Number((side * offset).toFixed(2));
@@ -1458,9 +1560,10 @@
       camera.position.set(state.ballXStart * 0.35, 3.65, state.ballZStart + 9.2);
       camera.lookAt(state.ballXStart * 0.15, 1.45, 0.4);
 
-      if (!menuOpen && mode !== "PÊNALTI") {
+      if (!menuOpen && mode !== "PÊNALTI" && !state.rainBannerShown) {
         sfxWhistle();
       }
+      state.rainBannerShown = false;
 
       updateHUD();
       updatePowerUI();
@@ -1482,6 +1585,7 @@
       state.shots = 0;
       state.streak = 0;
       state.crowdCelebrate = 0;
+      state.isRaining = false;
       menuOpen = false;
       document.getElementById("modeMenu").style.display = "none";
       sfxWhistle();
@@ -1510,7 +1614,7 @@
       img.style.display = showBall ? "inline-block" : "none";
       b.className = "banner show " + cls;
       clearTimeout(bannerTimeout);
-      bannerTimeout = setTimeout(() => b.classList.remove("show"), 1600);
+      bannerTimeout = setTimeout(() => b.classList.remove("show"), 1800);
     }
 
     function launchBall() {
@@ -1524,11 +1628,16 @@
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
       const pwr = Math.max(0.15, Math.min(1, state.power));
-      const speedZ = 10 + pwr * 26;
+      
+      // Sob chuva, bola fica mais rápida e escorregadia
+      const rainSpeedBoost = state.isRaining ? 1.16 : 1.0;
+      const speedZ = (10 + pwr * 26) * rainSpeedBoost;
       const tEst = state.ballZStart / speedZ;
 
       ballVel.z = -speedZ;
-      ballVel.x = (state.aimX - state.ballXStart) / tEst - curve * 0.42;
+      // Desvio extra pela chuva
+      const rainSkid = state.isRaining ? (Math.random() - 0.5) * 1.6 : 0;
+      ballVel.x = (state.aimX - state.ballXStart) / tEst - curve * 0.42 + rainSkid;
 
       if (h.isLow) {
         ballVel.y = 0.0;
@@ -1542,11 +1651,16 @@
 
       if (wallActive) wallJumpVy = 5.4;
 
-      const react = (Math.random() - 0.5) * 1.1;
+      // Na chuva, reação do goleiro pode atrasar ou escorregar (25% chance)
+      const slipChance = state.isRaining && Math.random() < 0.28;
+      const gkReactMultiplier = slipChance ? 0.65 : 1.0;
+
+      const react = (Math.random() - 0.5) * (state.isRaining ? 1.6 : 1.1);
       const targetX = Math.max(-3.1, Math.min(3.1, state.aimX * 0.78 + react));
-      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2;
-      gkPhysics.vy = h.isLow ? 1.8 : 4.2 + Math.random() * 1.2;
+      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2 * gkReactMultiplier;
+      gkPhysics.vy = h.isLow ? 1.8 : (4.2 + Math.random() * 1.2) * gkReactMultiplier;
       gkPhysics.jumping = true;
+
       if (targetX < -0.6) {
         gkMat.map = gkTextures.diveL;
         gkPhysics.rot = 0.35;
@@ -1673,6 +1787,7 @@
 
     document.getElementById("btnReset").addEventListener("click", () => {
       state.goals = 0; state.shots = 0; state.streak = 0; state.crowdCelebrate = 0;
+      state.isRaining = false;
       setupKick();
     });
 
@@ -1712,6 +1827,23 @@
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
+
+      // Animação de Partículas de Chuva
+      if (state.isRaining) {
+        rainMat.opacity = THREE.MathUtils.lerp(rainMat.opacity, 0.65, dt * 2.0);
+        const positions = rainGeo.attributes.position.array;
+        for (let i = 0; i < rainCount; i++) {
+          positions[i * 3 + 1] -= rainVelocities[i] * dt;
+          positions[i * 3] += Math.sin(elapsed + i) * 0.12 * dt; // Vento sutil
+          if (positions[i * 3 + 1] < 0.05) {
+            positions[i * 3 + 1] = Math.random() * 18 + 2;
+            positions[i * 3] = (Math.random() - 0.5) * 36;
+          }
+        }
+        rainGeo.attributes.position.needsUpdate = true;
+      } else {
+        rainMat.opacity = THREE.MathUtils.lerp(rainMat.opacity, 0.0, dt * 2.0);
+      }
 
       if (netShake > 0) {
         netShake = Math.max(0, netShake - dt * 3.5);
@@ -1754,9 +1886,17 @@
         ballVel.x += curve * dt;
         if (!h.isLow) ballVel.y -= 9.8 * dt;
         ball.position.addScaledVector(ballVel, dt);
+
         if (ball.position.y < 0.18) {
           ball.position.y = 0.18;
-          if (!h.isLow) ballVel.y *= -0.45;
+          if (!h.isLow) {
+            // No chão molhado da chuva, bola desliza com menos perda de velocidade Z e rebate baixo
+            const wetBounce = state.isRaining ? -0.28 : -0.45;
+            ballVel.y *= wetBounce;
+            if (state.isRaining) {
+              ballVel.z *= 0.94; // desliza escorregando
+            }
+          }
         }
         ballShadow.position.set(ball.position.x, 0.02, ball.position.z);
 
