@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mestre da Bola — Edição Portátil</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --shell: #3b3561;
+      --shell-dark: #252042;
+      --shell-light: #564f85;
+      --bezel: #181a24;
+      --accent: #ffcc00;
+      --btn-a: #e63946;
+      --btn-b: #2a9d8f;
+      --dpad: #22252e;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #1f2438 0%, #0e1018 100%);
+      font-family: "Courier New", Courier, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .handheld {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(145deg, var(--shell-light) 0%, var(--shell) 45%, var(--shell-dark) 100%);
+      border-radius: 26px 26px 46px 26px;
+      padding: 16px 16px 24px;
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.7),
+        inset 0 2px 4px rgba(255, 255, 255, 0.25),
+        inset 0 -6px 10px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .bezel {
+      background: var(--bezel);
+      border-radius: 14px 14px 28px 14px;
+      padding: 12px 12px 10px;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85);
+      position: relative;
+    }
+
+    .bezel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 10px;
+      color: #8b93b0;
+      letter-spacing: 1px;
+    }
+
+    .led-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+    }
+
+    .screen {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #0a1410;
+      border-radius: 6px;
+      overflow: hidden;
+      border: 2px solid #000;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* HUD compacta na parte superior da tela */
+    .hud-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 8px;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 0));
+      font-size: 11px;
+      font-weight: bold;
+      pointer-events: none;
+      text-shadow: 0 1px 2px #000;
+      z-index: 4;
+    }
+
+    .hud-chip {
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 4px;
+      padding: 2px 6px;
+      color: #f8fafc;
+    }
+
+    .hud-chip span {
+      color: var(--accent);
+    }
+
+    .hud-bottom {
+      position: absolute;
+      bottom: 4px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: bold;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    /* Banner de feedback com alto contraste */
+    .banner {
+      position: absolute;
+      top: 42%;
+      left: 0;
+      right: 0;
+      transform: translateY(-50%) scale(0.9);
+      text-align: center;
+      padding: 10px 8px;
+      background: rgba(8, 12, 20, 0.86);
+      border-top: 2px solid var(--accent);
+      border-bottom: 2px solid var(--accent);
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #fff;
+      text-shadow: 0 2px 6px #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 10;
+    }
+
+    .banner.show {
+      opacity: 1;
+      transform: translateY(-50%) scale(1);
+    }
+
+    .banner.goal { color: #4ade80; border-color: #4ade80; }
+    .banner.save { color: #60a5fa; border-color: #60a5fa; }
+    .banner.miss { color: #f87171; border-color: #f87171; }
+    .banner.low  { color: #facc15; border-color: #facc15; }
+
+    .brand-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 6px;
+    }
+
+    .brand-title {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      color: rgba(255, 255, 255, 0.72);
+      text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    .speaker {
+      display: flex;
+      gap: 4px;
+    }
+
+    .speaker i {
+      width: 4px;
+      height: 18px;
+      border-radius: 2px;
+      background: rgba(0, 0, 0, 0.35);
+      transform: rotate(-18deg);
+      box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Controles Físicos */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px 2px;
+    }
+
+    .dpad {
+      position: relative;
+      width: 126px;
+      height: 126px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.45));
+    }
+
+    .dpad button {
+      border: none;
+      background: var(--dpad);
+      color: #cbd5e1;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.12);
+    }
+
+    .dpad button:active,
+    .dpad button.active {
+      background: #14171f;
+      color: var(--accent);
+      transform: translateY(1px);
+    }
+
+    .d-up    { grid-column: 2; grid-row: 1; border-radius: 8px 8px 0 0; }
+    .d-left  { grid-column: 1; grid-row: 2; border-radius: 8px 0 0 8px; }
+    .d-mid   { grid-column: 2; grid-row: 2; background: var(--dpad); display: flex; align-items: center; justify-content: center; }
+    .d-mid::after { content: ""; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, #181a22, #2b303c); }
+    .d-right { grid-column: 3; grid-row: 2; border-radius: 0 8px 8px 0; }
+    .d-down  { grid-column: 2; grid-row: 3; border-radius: 0 0 8px 8px; }
+
+    .action-cluster {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      transform: rotate(-14deg);
+      margin-right: 4px;
+    }
+
+    .btn-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-round {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: none;
+      color: #fff;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow:
+        0 6px 0 rgba(0, 0, 0, 0.45),
+        inset 0 3px 4px rgba(255, 255, 255, 0.35);
+      transition: transform 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .btn-round:active,
+    .btn-round.active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .btn-a { background: linear-gradient(145deg, #f25c66, var(--btn-a)); }
+    .btn-b { background: linear-gradient(145deg, #3bb8a8, var(--btn-b)); width: 54px; height: 54px; }
+
+    .btn-label {
+      font-size: 10px;
+      font-weight: bold;
+      letter-spacing: 0.8px;
+      color: rgba(255, 255, 255, 0.8);
+    }
+
+    .meta-btns {
+      display: flex;
+      justify-content: center;
+      gap: 26px;
+      margin-top: 2px;
+    }
+
+    .meta-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pill {
+      width: 56px;
+      height: 15px;
+      border-radius: 10px;
+      border: none;
+      background: #1f222c;
+      transform: rotate(-14deg);
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.15);
+    }
+
+    .pill:active {
+      transform: rotate(-14deg) translateY(2px);
+      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+    }
+
+    .hint {
+      text-align: center;
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.62);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="handheld">
+    <div class="bezel">
+      <div class="bezel-top">
+        <div class="led-wrap"><span class="led"></span> POWER</div>
+        <div>MESTRE DA BOLA 3D</div>
+      </div>
+
+      <div class="screen">
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="hud-top">
+          <div class="hud-chip" id="hudMode">FALTA</div>
+          <div class="hud-chip">GOLS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
+          <div class="hud-chip">SEQ: <span id="hudStreak">0</span></div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="hud-chip">ALT: <span id="hudHeight">MEIA</span></div>
+          <div class="hud-chip">CURVA: <span id="hudCurve">RETO</span></div>
+        </div>
+
+        <div class="banner" id="banner">GOL!</div>
+      </div>
+    </div>
+
+    <div class="brand-bar">
+      <div class="brand-title">RDOM • POCKET EDITION</div>
+      <div class="speaker"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="controls">
+      <div class="dpad">
+        <button class="d-up" id="btnUp" aria-label="Aumentar altura">▲</button>
+        <button class="d-left" id="btnLeft" aria-label="Mirar esquerda">◀</button>
+        <div class="d-mid"></div>
+        <button class="d-right" id="btnRight" aria-label="Mirar direita">▶</button>
+        <button class="d-down" id="btnDown" aria-label="Diminuir altura">▼</button>
+      </div>
+
+      <div class="action-cluster">
+        <div class="btn-wrap">
+          <button class="btn-round btn-b" id="btnB">B</button>
+          <span class="btn-label">CURVA</span>
+        </div>
+        <div class="btn-wrap">
+          <button class="btn-round btn-a" id="btnA">A</button>
+          <span class="btn-label">CHUTE</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="meta-btns">
+      <div class="meta-wrap">
+        <button class="pill" id="btnMode" aria-label="Trocar modo"></button>
+        <span class="btn-label">MODO</span>
+      </div>
+      <div class="meta-wrap">
+        <button class="pill" id="btnReset" aria-label="Reiniciar"></button>
+        <span class="btn-label">RESET</span>
+      </div>
+    </div>
+
+    <div class="hint">Teclado: Setas/WASD mira e altura • C curva • Espaço segura e chuta</div>
+  </div>
+
+  <script>
+    // ======= ÁUDIO SEGuro =======
+    let audioCtx = null;
+    function playTone(freq, dur, type = "sine", vol = 0.08, endFreq = null) {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    // ======= CONSTANTES DO JOGO =======
+    const MODES = ["FALTA", "PÊNALTI", "DESAFIO"];
+    const HEIGHTS = [
+      { key: "POR BAIXO", vy: 0.0,  isLow: true  },
+      { key: "RASTEIRA",  vy: 2.3,  isLow: false },
+      { key: "MEIA",      vy: 5.8,  isLow: false },
+      { key: "ÂNGULO",    vy: 8.6,  isLow: false }
+    ];
+    const CURVES = [
+      { key: "ESQ",     spin: -4.2 },
+      { key: "RETO",    spin:  0.0 },
+      { key: "DIR",     spin:  4.2 }
+    ];
+
+    const state = {
+      modeIdx: 0,
+      heightIdx: 2,
+      curveIdx: 1,
+      aimX: 0, // -4.2 a 4.2 no gol
+      goals: 0,
+      shots: 0,
+      streak: 0,
+      charging: false,
+      power: 0,
+      powerDir: 1,
+      phase: "AIM", // AIM | RUN | FLIGHT | RESULT
+      flightTime: 0,
+      runTime: 0,
+      resultTimer: 0,
+      ballZStart: 18,
+      ballXStart: 0,
+      scoredLow: false
+    };
+
+    // ======= THREE.JS SETUP =======
+    const canvas = document.getElementById("gameCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1728);
+    scene.fog = new THREE.Fog(0x0b1728, 32, 80);
+
+    const camera = new THREE.PerspectiveCamera(46, 4 / 3, 0.1, 120);
+
+    const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+    scene.add(ambient);
+    const sun = new THREE.DirectionalLight(0xfff4d6, 0.9);
+    sun.position.set(10, 22, 16);
+    scene.add(sun);
+
+    function resize() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      renderer.setSize(rect.width, rect.height, false);
+      camera.aspect = rect.width / rect.height;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // ======= GRAMADO & ESTÁDIO =======
+    function makeGrassTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const g = c.getContext("2d");
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = i % 2 === 0 ? "#1f7a38" : "#258c42";
+        g.fillRect(0, i * 32, 256, 32);
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(3, 5);
+      return tex;
+    }
+
+    const field = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 60),
+      new THREE.MeshLambertMaterial({ map: makeGrassTexture() })
+    );
+    field.rotation.x = -Math.PI / 2;
+    field.position.z = 12;
+    scene.add(field);
+
+    // Linhas da área
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    function addLine(w, h, x, z) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lineMat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.01, z);
+      scene.add(m);
+    }
+    addLine(16.5, 0.14, 0, 11.5);
+    addLine(0.14, 11.5, -8.25, 5.75);
+    addLine(0.14, 11.5, 8.25, 5.75);
+    addLine(7.6, 0.14, 0, 5.5);
+    addLine(0.14, 5.5, -3.8, 2.75);
+    addLine(0.14, 5.5, 3.8, 2.75);
+    addLine(22, 0.14, 0, 0);
+
+    // Arquibancada retrô
+    const stand = new THREE.Mesh(
+      new THREE.BoxGeometry(44, 7, 2),
+      new THREE.MeshLambertMaterial({ color: 0x162238 })
+    );
+    stand.position.set(0, 3.5, -6.5);
+    scene.add(stand);
+
+    const crowdGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    const crowdColors = [0xf87171, 0x60a5fa, 0xfacc15, 0xffffff, 0x34d399];
+    for (let r = 0; r < 3; r++) {
+      for (let i = -18; i <= 18; i += 1.4) {
+        const dot = new THREE.Mesh(
+          crowdGeo,
+          new THREE.MeshBasicMaterial({ color: crowdColors[(Math.abs(Math.round(i)) + r) % crowdColors.length] })
+        );
+        dot.position.set(i + (Math.random() - 0.5) * 0.4, 2.2 + r * 1.4, -5.3 + r * 0.05);
+        scene.add(dot);
+      }
+    }
+
+    // ======= GOL =======
+    const GOAL_W = 7.32;
+    const GOAL_H = 2.44;
+    const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+
+    function addPost(geo, x, y, z) {
+      const m = new THREE.Mesh(geo, postMat);
+      m.position.set(x, y, z);
+      scene.add(m);
+      return m;
+    }
+    addPost(new THREE.CylinderGeometry(0.08, 0.08, GOAL_H, 10), -GOAL_W / 2, GOAL_H / 2, 0);
+    addPost(new THREE.CylinderGeometry(0.08, 0.08, GOAL_H, 10), GOAL_W / 2, GOAL_H / 2, 0);
+    const crossbar = addPost(new THREE.CylinderGeometry(0.08, 0.08, GOAL_W + 0.16, 10), 0, GOAL_H, 0);
+    crossbar.rotation.z = Math.PI / 2;
+
+    const netMat = new THREE.MeshBasicMaterial({
+      color: 0xe2e8f0,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.45
+    });
+    const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 12, 6), netMat);
+    netBack.position.set(0, GOAL_H / 2, -1.6);
+    scene.add(netBack);
+
+    const netTop = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, 1.6, 12, 4), netMat);
+    netTop.rotation.x = Math.PI / 2;
+    netTop.position.set(0, GOAL_H, -0.8);
+    scene.add(netTop);
+
+    // ======= SPRITES (IMAGENS ANEXADAS + FALLBACK HD-2D) =======
+    function removeWhiteBg(img, sx, sy, sw, sh) {
+      const c = document.createElement("canvas");
+      c.width = sw;
+      c.height = sh;
+      const g = c.getContext("2d");
+      g.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+      try {
+        const imgData = g.getImageData(0, 0, sw, sh);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
+            d[i + 3] = 0;
+          }
+        }
+        g.putImageData(imgData, 0, 0);
+      } catch (e) {}
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      return tex;
+    }
+
+    function makeFallbackSprite(jersey, number, hairColor, opts = {}) {
+      const c = document.createElement("canvas");
+      c.width = 160;
+      c.height = 200;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, 160, 200);
+
+      // Pernas e chuteiras
+      g.fillStyle = "#f1c27d";
+      g.fillRect(58, 136, 16, 26);
+      g.fillRect(86, 136, 16, 26);
+      g.fillStyle = jersey;
+      g.fillRect(58, 152, 16, 20);
+      g.fillRect(86, 152, 16, 20);
+      g.fillStyle = "#111";
+      g.fillRect(52, 172, 24, 14);
+      g.fillRect(84, 172, 24, 14);
+
+      // Calção
+      g.fillStyle = opts.shorts || "#1e293b";
+      g.fillRect(50, 112, 60, 30);
+
+      // Camisa
+      g.fillStyle = jersey;
+      g.strokeStyle = "#111";
+      g.lineWidth = 4;
+      g.fillRect(46, 72, 68, 44);
+      g.strokeRect(46, 72, 68, 44);
+
+      // Braços / Luvas
+      g.fillStyle = opts.gk ? jersey : "#f1c27d";
+      g.fillRect(26, 76, 20, 34);
+      g.fillRect(114, 76, 20, 34);
+      if (opts.gk) {
+        g.fillStyle = "#fff";
+        g.fillRect(18, 72, 20, 22);
+        g.fillRect(122, 72, 20, 22);
+      }
+
+      // Número
+      g.fillStyle = "#fff";
+      g.font = "bold 24px monospace";
+      g.textAlign = "center";
+      g.fillText(number, 80, 102);
+
+      // Cabeça
+      g.fillStyle = "#f1c27d";
+      g.beginPath();
+      g.arc(80, 48, 28, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+
+      // Cabelo / Estilos
+      if (!opts.bald) {
+        g.fillStyle = hairColor;
+        g.beginPath();
+        g.arc(80, 38, 29, Math.PI, 0);
+        g.fill();
+        if (opts.spiky) {
+          for (let i = -2; i <= 2; i++) {
+            g.beginPath();
+            g.moveTo(80 + i * 11 - 8, 26);
+            g.lineTo(80 + i * 11, 6 + Math.abs(i) * 4);
+            g.lineTo(80 + i * 11 + 8, 26);
+            g.fill();
+          }
+        }
+      }
+      if (opts.cap) {
+        g.fillStyle = "#1e293b";
+        g.beginPath();
+        g.arc(80, 30, 28, Math.PI, 0);
+        g.fill();
+        g.fillRect(72, 26, 38, 8);
+      }
+      if (opts.band) {
+        g.fillStyle = "#111";
+        g.fillRect(52, 30, 56, 7);
+      }
+
+      // Rosto se não for de costas
+      if (!opts.back) {
+        g.fillStyle = "#111";
+        g.fillRect(67, 46, 7, 9);
+        g.fillRect(86, 46, 7, 9);
+        if (opts.mustache) {
+          g.fillStyle = "#3b2314";
+          g.fillRect(64, 59, 32, 7);
+        }
+        if (opts.beard) {
+          g.fillStyle = "#3b2314";
+          g.fillRect(58, 56, 44, 18);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      return tex;
+    }
+
+    function makeShadow(radius) {
+      const m = new THREE.Mesh(
+        new THREE.CircleGeometry(radius, 18),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32 })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.02;
+      return m;
+    }
+
+    // Batedor Camisa 10
+    const kickerTextures = {
+      back: makeFallbackSprite("#d62828", "10", "#1f1d1d", { shorts: "#fff", spiky: true, back: true }),
+      kick: makeFallbackSprite("#d62828", "10", "#1f1d1d", { shorts: "#fff", spiky: true, back: true }),
+      cheer: makeFallbackSprite("#d62828", "10", "#1f1d1d", { shorts: "#fff", spiky: true })
+    };
+    const kickerMat = new THREE.SpriteMaterial({ map: kickerTextures.back, transparent: true });
+    const kicker = new THREE.Sprite(kickerMat);
+    kicker.scale.set(1.55, 1.9, 1);
+    scene.add(kicker);
+    const kickerShadow = makeShadow(0.55);
+    scene.add(kickerShadow);
+
+    // Goleiro
+    const gkTextures = {
+      idle: makeFallbackSprite("#0ea5a4", "1", "#3b2314", { gk: true, cap: true, shorts: "#1e293b" }),
+      diveL: makeFallbackSprite("#0ea5a4", "1", "#3b2314", { gk: true, cap: true, shorts: "#1e293b" }),
+      diveR: makeFallbackSprite("#0ea5a4", "1", "#3b2314", { gk: true, cap: true, shorts: "#1e293b" }),
+      jump: makeFallbackSprite("#0ea5a4", "1", "#3b2314", { gk: true, cap: true, shorts: "#1e293b" }),
+      down: makeFallbackSprite("#0ea5a4", "1", "#3b2314", { gk: true, cap: true, shorts: "#1e293b" })
+    };
+    const gkMat = new THREE.SpriteMaterial({ map: gkTextures.idle, transparent: true });
+    const gk = new THREE.Sprite(gkMat);
+    gk.scale.set(1.7, 2.05, 1);
+    gk.position.set(0, 1.02, 0.35);
+    scene.add(gk);
+    const gkShadow = makeShadow(0.6);
+    scene.add(gkShadow);
+
+    // Barreira (4 jogadores únicos)
+    const wallSpecs = [
+      { bald: true, num: "1" },
+      { mustache: true, num: "2" },
+      { beard: true, num: "3" },
+      { band: true, hair: "#e9c46a", num: "4" }
+    ];
+    const wallGroup = new THREE.Group();
+    const wallPlayers = wallSpecs.map((spec) => {
+      const tex = makeFallbackSprite("#d9468f", spec.num, spec.hair || "#3b2314", {
+        bald: spec.bald,
+        mustache: spec.mustache,
+        beard: spec.beard,
+        band: spec.band,
+        shorts: "#1e293b"
+      });
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sp.scale.set(1.45, 1.85, 1);
+      const sh = makeShadow(0.45);
+      wallGroup.add(sp);
+      wallGroup.add(sh);
+      return { sp, sh };
+    });
+    scene.add(wallGroup);
+
+    // Carregar imagens anexadas se estiverem na mesma pasta (HTTP / GitHub Pages)
+    function loadSheet(src, onLoad) {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => onLoad(img);
+      img.src = src;
+    }
+
+    loadSheet("1000152786.jpg", (img) => {
+      const cols = 8;
+      const cw = Math.floor(img.width / cols);
+      const ch = img.height;
+      kickerTextures.back  = removeWhiteBg(img, 0 * cw, 0, cw, ch);
+      kickerTextures.kick  = removeWhiteBg(img, 5 * cw, 0, cw, ch);
+      kickerTextures.cheer = removeWhiteBg(img, 7 * cw, 0, cw, ch);
+      kickerMat.map = kickerTextures.back;
+      kickerMat.needsUpdate = true;
+    });
+
+    loadSheet("1000152785.jpg", (img) => {
+      const cols = 5;
+      const rows = 2;
+      const cw = Math.floor(img.width / cols);
+      const ch = Math.floor(img.height / rows);
+      gkTextures.idle  = removeWhiteBg(img, 0 * cw, 0, cw, ch);
+      gkTextures.diveL = removeWhiteBg(img, 1 * cw, 0, cw, ch);
+      gkTextures.diveR = removeWhiteBg(img, 2 * cw, 0, cw, ch);
+      gkTextures.jump  = removeWhiteBg(img, 3 * cw, 0, cw, ch);
+      gkTextures.down  = removeWhiteBg(img, 4 * cw, 0, cw, ch);
+      gkMat.map = gkTextures.idle;
+      gkMat.needsUpdate = true;
+
+      for (let i = 0; i < 4; i++) {
+        wallPlayers[i].sp.material.map = removeWhiteBg(img, i * cw, ch, cw, ch);
+        wallPlayers[i].sp.material.needsUpdate = true;
+      }
+    });
+
+    // ======= BOLA =======
+    const ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })
+    );
+    scene.add(ball);
+    const ballShadow = makeShadow(0.22);
+    scene.add(ballShadow);
+    const ballVel = new THREE.Vector3();
+
+    // ======= LINHA BRANCA ATÉ O GOL + BARRA DE FORÇA NELA =======
+    const DOT_COUNT = 26;
+    const aimDots = [];
+    for (let i = 0; i < DOT_COUNT; i++) {
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+      );
+      scene.add(dot);
+      aimDots.push(dot);
+    }
+
+    function updateAimLine() {
+      const show = state.phase === "AIM";
+      const h = HEIGHTS[state.heightIdx];
+      const curve = CURVES[state.curveIdx].spin;
+      const distZ = state.ballZStart;
+      const tTotal = 0.85;
+
+      const filledCount = state.charging ? Math.round(state.power * DOT_COUNT) : 0;
+
+      for (let i = 0; i < DOT_COUNT; i++) {
+        const dot = aimDots[i];
+        dot.visible = show;
+        if (!show) continue;
+
+        const frac = (i + 1) / DOT_COUNT;
+        const z = state.ballZStart - distZ * frac;
+        const x = state.ballXStart + (state.aimX - state.ballXStart) * frac + curve * frac * (1 - frac) * 1.15;
+        let y = 0.14;
+        if (!h.isLow) {
+          y = 0.18 + h.vy * frac * tTotal - 0.5 * 9.8 * Math.pow(frac * tTotal, 2);
+          if (y < 0.16) y = 0.16;
+        }
+        dot.position.set(x, y, z);
+
+        // Barra de força dentro da linha branca
+        if (state.charging && i < filledCount) {
+          if (state.power < 0.55) {
+            dot.material.color.setHex(0x4ade80);
+          } else if (state.power < 0.85) {
+            dot.material.color.setHex(0xfacc15);
+          } else {
+            dot.material.color.setHex(0xf87171);
+          }
+          dot.scale.setScalar(1.38);
+          dot.material.opacity = 1.0;
+        } else {
+          dot.material.color.setHex(0xffffff);
+          dot.scale.setScalar(0.95);
+          dot.material.opacity = state.charging ? 0.35 : 0.88;
+        }
+      }
+    }
+
+    // ======= CONFIGURAÇÃO DE CADA COBRANÇA =======
+    const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false, targetX: 0, rot: 0 };
+    let wallJumpY = 0;
+    let wallJumpVy = 0;
+    let wallActive = true;
+    let wallX = 0;
+    let wallZ = 9;
+
+    function setupKick() {
+      const mode = MODES[state.modeIdx];
+      state.phase = "AIM";
+      state.charging = false;
+      state.power = 0;
+      state.powerDir = 1;
+      state.flightTime = 0;
+      state.runTime = 0;
+      state.scoredLow = false;
+
+      if (mode === "PÊNALTI") {
+        state.ballZStart = 11.0;
+        state.ballXStart = 0;
+        wallActive = false;
+      } else if (mode === "DESAFIO") {
+        state.ballZStart = 15 + Math.random() * 6;
+        state.ballXStart = (Math.random() - 0.5) * 6;
+        wallActive = true;
+      } else {
+        state.ballZStart = 18.0;
+        state.ballXStart = 0;
+        wallActive = true;
+      }
+
+      ball.position.set(state.ballXStart, 0.18, state.ballZStart);
+      ballShadow.position.set(state.ballXStart, 0.02, state.ballZStart);
+      ballVel.set(0, 0, 0);
+
+      kickerMat.map = kickerTextures.back;
+      kicker.position.set(state.ballXStart - 0.45, 0.95, state.ballZStart + 1.05);
+      kickerShadow.position.set(state.ballXStart - 0.45, 0.02, state.ballZStart + 1.05);
+
+      gkPhysics.x = 0;
+      gkPhysics.y = 0;
+      gkPhysics.vx = 0;
+      gkPhysics.vy = 0;
+      gkPhysics.jumping = false;
+      gkPhysics.rot = 0;
+      gkMat.map = gkTextures.idle;
+      gk.position.set(0, 1.02, 0.35);
+      gk.material.rotation = 0;
+      gkShadow.position.set(0, 0.02, 0.35);
+
+      wallGroup.visible = wallActive;
+      wallJumpY = 0;
+      wallJumpVy = 0;
+      if (wallActive) {
+        wallZ = state.ballZStart - 8.2;
+        wallX = state.ballXStart * 0.55 + (state.ballXStart >= 0 ? -0.9 : 0.9);
+        wallPlayers.forEach((p, i) => {
+          const ox = (i - 1.5) * 0.85;
+          p.sp.position.set(wallX + ox, 0.92, wallZ);
+          p.sh.position.set(wallX + ox, 0.02, wallZ);
+        });
+      }
+
+      // Câmera estável enquadrando batedor, bola, barreira e gol
+      camera.position.set(state.ballXStart * 0.6, 3.15, state.ballZStart + 5.6);
+      camera.lookAt(state.ballXStart * 0.25, 1.35, 1.0);
+
+      updateHUD();
+      updateAimLine();
+    }
+
+    function updateHUD() {
+      document.getElementById("hudMode").textContent = MODES[state.modeIdx];
+      document.getElementById("hudGoals").textContent = state.goals;
+      document.getElementById("hudShots").textContent = state.shots;
+      document.getElementById("hudStreak").textContent = state.streak;
+      document.getElementById("hudHeight").textContent = HEIGHTS[state.heightIdx].key;
+      document.getElementById("hudCurve").textContent = CURVES[state.curveIdx].key;
+    }
+
+    function showBanner(text, cls) {
+      const b = document.getElementById("banner");
+      b.textContent = text;
+      b.className = "banner show " + cls;
+      setTimeout(() => {
+        b.classList.remove("show");
+      }, 1500);
+    }
+
+    function launchBall() {
+      state.phase = "FLIGHT";
+      state.flightTime = 0;
+      state.shots++;
+      updateHUD();
+
+      const h = HEIGHTS[state.heightIdx];
+      const curve = CURVES[state.curveIdx].spin;
+      const pwr = Math.max(0.32, state.power);
+      const speedZ = 15 + pwr * 14;
+      const tEst = state.ballZStart / speedZ;
+
+      ballVel.z = -speedZ;
+      ballVel.x = (state.aimX - state.ballXStart) / tEst - curve * 0.42;
+      ballVel.y = h.isLow ? 0.0 : h.vy * (0.72 + pwr * 0.42);
+
+      // Barreira pula
+      if (wallActive) wallJumpVy = 5.4;
+
+      // IA do goleiro
+      const react = (Math.random() - 0.5) * 1.1;
+      const targetX = Math.max(-3.1, Math.min(3.1, state.aimX * 0.78 + react));
+      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2;
+      gkPhysics.vy = h.isLow ? 1.8 : 4.2 + Math.random() * 1.2;
+      gkPhysics.jumping = true;
+      if (targetX < -0.6) {
+        gkMat.map = gkTextures.diveL;
+        gkPhysics.rot = 0.35;
+      } else if (targetX > 0.6) {
+        gkMat.map = gkTextures.diveR;
+        gkPhysics.rot = -0.35;
+      } else {
+        gkMat.map = gkTextures.jump;
+        gkPhysics.rot = 0;
+      }
+
+      kickerMat.map = kickerTextures.kick;
+      playTone(150, 0.16, "triangle", 0.14, 55);
+      updateAimLine();
+    }
+
+    function finishKick(text, cls, isGoal) {
+      state.phase = "RESULT";
+      state.resultTimer = 1.85;
+      if (isGoal) {
+        state.goals++;
+        state.streak++;
+        kickerMat.map = kickerTextures.cheer;
+        gkMat.map = gkTextures.down;
+        playTone(440, 0.15, "square", 0.08, 660);
+      } else {
+        state.streak = 0;
+        playTone(220, 0.28, "sawtooth", 0.08, 95);
+      }
+      updateHUD();
+      showBanner(text, cls);
+    }
+
+    // ======= CONTROLES PORTÁTEIS =======
+    let holdLeft = false;
+    let holdRight = false;
+
+    function bindHold(el, onDown, onUp) {
+      const start = (e) => { e.preventDefault(); el.classList.add("active"); onDown(); };
+      const end = (e) => { e.preventDefault(); el.classList.remove("active"); if (onUp) onUp(); };
+      el.addEventListener("pointerdown", start);
+      window.addEventListener("pointerup", end);
+      window.addEventListener("pointercancel", end);
+    }
+
+    bindHold(document.getElementById("btnLeft"), () => holdLeft = true, () => holdLeft = false);
+    bindHold(document.getElementById("btnRight"), () => holdRight = true, () => holdRight = false);
+
+    document.getElementById("btnUp").addEventListener("click", () => {
+      if (state.phase !== "AIM") return;
+      state.heightIdx = Math.min(HEIGHTS.length - 1, state.heightIdx + 1);
+      playTone(340, 0.06, "square", 0.04);
+      updateHUD();
+      updateAimLine();
+    });
+
+    document.getElementById("btnDown").addEventListener("click", () => {
+      if (state.phase !== "AIM") return;
+      state.heightIdx = Math.max(0, state.heightIdx - 1);
+      playTone(260, 0.06, "square", 0.04);
+      updateHUD();
+      updateAimLine();
+    });
+
+    document.getElementById("btnB").addEventListener("click", () => {
+      if (state.phase !== "AIM") return;
+      state.curveIdx = (state.curveIdx + 1) % CURVES.length;
+      playTone(420, 0.07, "sine", 0.05);
+      updateHUD();
+      updateAimLine();
+    });
+
+    const btnA = document.getElementById("btnA");
+    btnA.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      if (state.phase !== "AIM") return;
+      btnA.classList.add("active");
+      state.charging = true;
+      state.power = 0.08;
+      state.powerDir = 1;
+    });
+    window.addEventListener("pointerup", () => {
+      if (!state.charging) return;
+      btnA.classList.remove("active");
+      state.charging = false;
+      launchBall();
+    });
+
+    document.getElementById("btnMode").addEventListener("click", () => {
+      state.modeIdx = (state.modeIdx + 1) % MODES.length;
+      state.goals = 0; state.shots = 0; state.streak = 0;
+      setupKick();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      state.goals = 0; state.shots = 0; state.streak = 0;
+      setupKick();
+    });
+
+    // Teclado
+    window.addEventListener("keydown", (e) => {
+      if (e.repeat && e.code === "Space") return;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") holdLeft = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") holdRight = true;
+      if (e.code === "ArrowUp" || e.code === "KeyW") document.getElementById("btnUp").click();
+      if (e.code === "ArrowDown" || e.code === "KeyS") document.getElementById("btnDown").click();
+      if (e.code === "KeyC" || e.code === "KeyB") document.getElementById("btnB").click();
+      if (e.code === "Space" && state.phase === "AIM") {
+        e.preventDefault();
+        state.charging = true;
+        state.power = 0.08;
+        state.powerDir = 1;
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") holdLeft = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") holdRight = false;
+      if (e.code === "Space" && state.charging) {
+        state.charging = false;
+        launchBall();
+      }
+    });
+
+    // ======= LOOP PRINCIPAL =======
+    const clock = new THREE.Clock();
+    setupKick();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (state.phase === "AIM") {
+        if (holdLeft) state.aimX = Math.max(-4.3, state.aimX - dt * 4.4);
+        if (holdRight) state.aimX = Math.min(4.3, state.aimX + dt * 4.4);
+
+        if (state.charging) {
+          state.power += state.powerDir * dt * 1.45;
+          if (state.power >= 1) { state.power = 1; state.powerDir = -1; }
+          if (state.power <= 0.1) { state.power = 0.1; state.powerDir = 1; }
+        }
+        updateAimLine();
+      }
+
+      if (state.phase === "FLIGHT") {
+        state.flightTime += dt;
+        const h = HEIGHTS[state.heightIdx];
+        const curve = CURVES[state.curveIdx].spin;
+
+        ballVel.x += curve * dt;
+        if (!h.isLow) {
+          ballVel.y -= 9.8 * dt;
+        }
+        ball.position.addScaledVector(ballVel, dt);
+        if (ball.position.y < 0.18) {
+          ball.position.y = 0.18;
+          if (!h.isLow) ballVel.y *= -0.45;
+        }
+        ballShadow.position.set(ball.position.x, 0.02, ball.position.z);
+
+        // Física da barreira pulando
+        if (wallActive) {
+          wallJumpVy -= 14 * dt;
+          wallJumpY = Math.max(0, wallJumpY + wallJumpVy * dt);
+          wallPlayers.forEach((p, i) => {
+            p.sp.position.y = 0.92 + wallJumpY;
+          });
+
+          // Colisão com a barreira
+          if (Math.abs(ball.position.z - wallZ) < 0.45 && Math.abs(ball.position.x - wallX) < 1.85) {
+            if (ball.position.y > wallJumpY + 0.05 && ball.position.y < wallJumpY + 1.75) {
+              ballVel.z *= -0.35;
+              finishKick("BARREIRA!", "miss", false);
+            } else if (ball.position.y <= wallJumpY + 0.05 && wallJumpY > 0.25) {
+              state.scoredLow = true;
+            }
+          }
+        }
+
+        // Física do goleiro (sem voar!)
+        if (gkPhysics.jumping) {
+          gkPhysics.x += gkPhysics.vx * dt;
+          gkPhysics.vy -= 13.5 * dt;
+          gkPhysics.y += gkPhysics.vy * dt;
+          if (gkPhysics.y <= 0) {
+            gkPhysics.y = 0;
+            gkPhysics.vy = 0;
+            gkPhysics.jumping = false;
+            gkPhysics.rot = 0;
+            gkMat.map = gkTextures.idle;
+          }
+          gk.position.set(gkPhysics.x, 1.02 + gkPhysics.y, 0.35);
+          gk.material.rotation = gkPhysics.rot;
+          gkShadow.position.set(gkPhysics.x, 0.02, 0.35);
+        }
+
+        // Leve zoom estável seguindo a bola
+        camera.position.z = THREE.MathUtils.lerp(camera.position.z, state.ballZStart + 2.6, dt * 1.5);
+        camera.lookAt(ball.position.x * 0.25, 1.25, 0.5);
+
+        // Checagem na linha do gol
+        if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
+          // Defesa do goleiro
+          if (Math.abs(ball.position.x - gkPhysics.x) < 0.92 && Math.abs(ball.position.y - (gkPhysics.y + 0.85)) < 0.95) {
+            ballVel.z *= -0.4;
+            finishKick("DEFENDEU!", "save", false);
+          }
+        }
+
+        if (state.phase === "FLIGHT" && ball.position.z <= 0) {
+          const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.12;
+          const inY = ball.position.y < GOAL_H - 0.12;
+          const hitPost = Math.abs(Math.abs(ball.position.x) - GOAL_W / 2) < 0.18 && ball.position.y < GOAL_H + 0.15;
+
+          if (hitPost) {
+            finishKick("TRAVE!", "miss", false);
+          } else if (inX && inY) {
+            if (state.scoredLow) {
+              finishKick("POR BAIXO! 🔥", "low", true);
+            } else {
+              finishKick("GOL!", "goal", true);
+            }
+          } else {
+            finishKick("PARA FORA!", "miss", false);
+          }
+        }
+
+        if (state.phase === "FLIGHT" && state.flightTime > 3.6) {
+          finishKick("PARA FORA!", "miss", false);
+        }
+      }
+
+      if (state.phase === "RESULT") {
+        state.resultTimer -= dt;
+        if (state.resultTimer <= 0) setupKick();
+      }
+
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
