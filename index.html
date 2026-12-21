@@ -207,7 +207,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.2</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.3</span></div>
       </div>
 
       <div class="screen">
@@ -282,28 +282,23 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.2</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.3</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.2";
+    const GAME_VERSION = "1.0.3";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.2",
+        v: "1.0.3",
         date: BUILD_DATE,
-        notes: "Batedor (batedor_costas / batedor_comemorando) e goleiro (inicio, salto, esquerda, direita) separados por movimento em personagens/."
+        notes: "Seta curva de mira em 3D, narração específica para defesa e barreira, e barreira mais próxima e compacta."
       },
       {
-        v: "1.0.1",
+        v: "1.0.2",
         date: "2026-12-20",
-        notes: "Barreira com 4 jogadores (careca, barba, bigode e cabeludo) e gramado listrado com linhas da área."
-      },
-      {
-        v: "1.0.0",
-        date: "2026-12-20",
-        notes: "Modos Falta e Pênalti, arquibancada fixa e barreira com poses idle/jump."
+        notes: "Batedor e goleiro separados por movimento em personagens/."
       }
     ];
 
@@ -423,8 +418,7 @@
 
     function createFieldTexture() {
       const c = document.createElement("canvas");
-      c.width = 1024;
-      c.height = 1024;
+      c.width = 1024; c.height = 1024;
       const g = c.getContext("2d");
 
       const stripes = 14;
@@ -441,30 +435,20 @@
 
       g.strokeStyle = "rgba(255, 255, 255, 0.88)";
       g.lineWidth = 7;
+      g.beginPath(); g.moveTo(40, lineY); g.lineTo(c.width - 40, lineY); g.stroke();
 
-      g.beginPath();
-      g.moveTo(40, lineY);
-      g.lineTo(c.width - 40, lineY);
-      g.stroke();
-
-      const bigW = 40.3 * pxPerMeterX;
-      const bigH = 16.5 * pxPerMeterZ;
+      const bigW = 40.3 * pxPerMeterX, bigH = 16.5 * pxPerMeterZ;
       g.strokeRect(cx - bigW / 2, lineY, bigW, bigH);
 
-      const smallW = 18.3 * pxPerMeterX;
-      const smallH = 5.5 * pxPerMeterZ;
+      const smallW = 18.3 * pxPerMeterX, smallH = 5.5 * pxPerMeterZ;
       g.strokeRect(cx - smallW / 2, lineY, smallW, smallH);
 
       const penY = lineY + 11 * pxPerMeterZ;
       g.fillStyle = "rgba(255, 255, 255, 0.92)";
-      g.beginPath();
-      g.arc(cx, penY, 7, 0, Math.PI * 2);
-      g.fill();
+      g.beginPath(); g.arc(cx, penY, 7, 0, Math.PI * 2); g.fill();
 
       const arcR = 9.15 * pxPerMeterX;
-      g.beginPath();
-      g.arc(cx, penY, arcR, 0.64, Math.PI - 0.64);
-      g.stroke();
+      g.beginPath(); g.arc(cx, penY, arcR, 0.64, Math.PI - 0.64); g.stroke();
 
       const tex = new THREE.CanvasTexture(c);
       tex.encoding = THREE.sRGBEncoding;
@@ -562,9 +546,7 @@
 
     const kickerFallback = createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" });
     const kickerFrames = { back: kickerFallback, celebrate: kickerFallback };
-    const kicker = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: kickerFallback, transparent: true })
-    );
+    const kicker = new THREE.Sprite(new THREE.SpriteMaterial({ map: kickerFallback, transparent: true }));
     kicker.scale.set(1.6, 2.1, 1);
     scene.add(kicker);
 
@@ -572,15 +554,11 @@
       kickerFrames.back = tex;
       if (state.phase !== "RESULT") { kicker.material.map = tex; kicker.material.needsUpdate = true; }
     });
-    loadSpriteFile("personagens/batedor_comemorando.jpeg", (tex) => {
-      kickerFrames.celebrate = tex;
-    });
+    loadSpriteFile("personagens/batedor_comemorando.jpeg", (tex) => { kickerFrames.celebrate = tex; });
 
     const gkFallback = createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" });
     const gkFrames = { idle: gkFallback, jump: gkFallback, left: gkFallback, right: gkFallback };
-    const gk = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: gkFallback, transparent: true })
-    );
+    const gk = new THREE.Sprite(new THREE.SpriteMaterial({ map: gkFallback, transparent: true }));
     gk.scale.set(1.9, 2.35, 1);
     scene.add(gk);
 
@@ -594,10 +572,7 @@
 
     function setGkPose(pose) {
       const next = gkFrames[pose] || gkFrames.idle;
-      if (gk.material.map !== next) {
-        gk.material.map = next;
-        gk.material.needsUpdate = true;
-      }
+      if (gk.material.map !== next) { gk.material.map = next; gk.material.needsUpdate = true; }
       if (pose === "left" || pose === "right") gk.scale.set(2.5, 1.9, 1);
       else gk.scale.set(1.9, 2.35, 1);
     }
@@ -614,7 +589,7 @@
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: createCharacterTexture("#db2777", String(idx + 1), { shorts: "#0f172a", hair: "#1f2937" }), transparent: true })
       );
-      sp.scale.set(1.28, 1.62, 1);
+      sp.scale.set(1.42, 1.82, 1);
       wallGroup.add(sp);
       return sp;
     });
@@ -638,11 +613,19 @@
     scene.add(ball);
     const ballVel = new THREE.Vector3();
 
-    const aimLine = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]),
-      new THREE.LineBasicMaterial({ color: 0xffffff })
+    // Seta curva 3D para indicar direção + curva da bola
+    const aimGroup = new THREE.Group();
+    const aimCurveLine = new THREE.Line(
+      new THREE.BufferGeometry(),
+      new THREE.LineBasicMaterial({ color: 0xfacc15 })
     );
-    scene.add(aimLine);
+    const aimArrowHead = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.62, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    aimGroup.add(aimCurveLine);
+    aimGroup.add(aimArrowHead);
+    scene.add(aimGroup);
 
     const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false };
     let wallJumpY = 0, wallJumpVy = 0, wallActive = false, wallCount = 0, wallX = 0, wallZ = 9;
@@ -657,16 +640,34 @@
 
     function updateAimLine() {
       const show = !menuOpen && !changelogOpen && state.phase === "AIM";
-      aimLine.visible = show;
+      aimGroup.visible = show;
       if (!show) return;
+
       const h = HEIGHTS[state.heightIdx];
+      const curveSpin = CURVES[state.curveIdx].spin;
       const pwr = state.charging ? Math.max(0.15, state.power) : 0.45;
-      const pts = [
-        new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart),
-        new THREE.Vector3(state.aimX, 0.22 + (h.isLow ? 0.05 : h.vy * 0.14 * pwr), Math.max(0.4, state.ballZStart - 5 - pwr * 7))
-      ];
-      aimLine.geometry.dispose();
-      aimLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+      const lenZ = Math.min(state.ballZStart - 0.6, 5.2 + pwr * 6.5);
+      const endZ = state.ballZStart - lenZ;
+      const endY = 0.22 + (h.isLow ? 0.05 : h.vy * 0.12 * pwr);
+      const bendX = -curveSpin * 0.42;
+
+      const p0 = new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart);
+      const p1 = new THREE.Vector3(
+        (state.ballXStart + state.aimX) * 0.5 + bendX,
+        Math.max(0.35, endY * 0.9 + (h.isLow ? 0 : 0.85)),
+        state.ballZStart - lenZ * 0.5
+      );
+      const p2 = new THREE.Vector3(state.aimX, endY, endZ);
+
+      const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+      const pts = curve.getPoints(20);
+      aimCurveLine.geometry.dispose();
+      aimCurveLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
+
+      const tip = curve.getPoint(1);
+      const tangent = curve.getTangent(1).normalize();
+      aimArrowHead.position.copy(tip);
+      aimArrowHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
     }
 
     function updateHUD() {
@@ -696,8 +697,8 @@
       wallCount = isPenaltySpot ? 0 : 4;
       wallActive = wallCount > 0;
 
-      state.ballZStart = isPenaltySpot ? 11.0 : 18.5;
-      state.ballXStart = isPenaltySpot ? 0 : ((Math.random() < 0.5 ? -1 : 1) * 1.4);
+      state.ballZStart = isPenaltySpot ? 11.0 : 17.2;
+      state.ballXStart = isPenaltySpot ? 0 : ((Math.random() < 0.5 ? -1 : 1) * 1.2);
 
       ball.position.set(state.ballXStart, 0.18, state.ballZStart);
       ballVel.set(0, 0, 0);
@@ -712,17 +713,17 @@
       wallGroup.visible = wallActive;
       wallJumpY = 0; wallJumpVy = 0;
       if (wallActive) {
-        wallZ = state.ballZStart - 7.8;
-        wallX = state.ballXStart * 0.5;
+        wallZ = state.ballZStart - 5.4;
+        wallX = state.ballXStart * 0.45;
         wallPlayers.forEach((sp, i) => {
           sp.visible = i < wallCount;
-          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 1.08, 0.85, wallZ);
+          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 0.78, 0.94, wallZ);
           sp.material.map = wallFrames[i].idle;
           sp.material.needsUpdate = true;
         });
       }
 
-      camera.position.set(state.ballXStart * 0.3, 3.3, state.ballZStart + 7.4);
+      camera.position.set(state.ballXStart * 0.25, 3.2, state.ballZStart + 7.2);
       camera.lookAt(0, 1.3, 0.4);
       if (!menuOpen && !changelogOpen && !isPenaltySpot) sfxWhistle();
       updateHUD(); updatePowerUI(); updateAimLine();
@@ -787,17 +788,15 @@
       sfxKickImpact(pwr); updatePowerUI(); updateAimLine();
     }
 
-    function finishKick(text, cls, isGoal) {
+    function finishKick(text, cls, isGoal, speechText) {
       state.phase = "RESULT"; state.resultTimer = 1.8;
       if (isGoal) {
         state.goals++;
         kicker.material.map = kickerFrames.celebrate;
         kicker.material.needsUpdate = true;
-        narrate("Gol!", 1.2, 1.05);
-      } else if (text.includes("FRACO")) {
-        narrate("Chute fraco!", 0.92, 1.1);
+        narrate(speechText || "Gol!", 1.2, 1.05);
       } else {
-        narrate("Pra fora!", 0.95, 1.1);
+        narrate(speechText || "Pra fora!", 0.95, 1.1);
       }
       updateHUD();
       showBanner(text, cls);
@@ -889,17 +888,14 @@
             wallJumpY = Math.max(0, wallJumpY + wallJumpVy * dt);
             const jumpingNow = wallJumpY > 0.05;
             wallPlayers.forEach((sp, i) => {
-              sp.position.y = 0.85 + wallJumpY;
+              sp.position.y = 0.94 + wallJumpY;
               const nextMap = jumpingNow ? wallFrames[i].jump : wallFrames[i].idle;
-              if (sp.material.map !== nextMap) {
-                sp.material.map = nextMap;
-                sp.material.needsUpdate = true;
-              }
+              if (sp.material.map !== nextMap) { sp.material.map = nextMap; sp.material.needsUpdate = true; }
             });
-            if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
+            if (!state.wallChecked && ball.position.z <= wallZ + 0.35) {
               state.wallChecked = true;
-              if (Math.abs(ball.position.x - wallX) < wallCount * 0.54 + 0.35 && ball.position.y < wallJumpY + 1.5) {
-                finishKick("BARREIRA!", "miss", false);
+              if (Math.abs(ball.position.x - wallX) < wallCount * 0.44 + 0.35 && ball.position.y < wallJumpY + 1.75) {
+                finishKick("BARREIRA!", "miss", false, "Bateu na barreira!");
               }
             }
           }
@@ -911,22 +907,22 @@
             gk.position.set(gkPhysics.x, 1.12 + gkPhysics.y, 0.42);
           }
 
-          if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
-            if (Math.abs(ball.position.x - gkPhysics.x) < 0.9 && Math.abs(ball.position.y - (gkPhysics.y + 0.85)) < 0.9) {
-              finishKick("DEFENDEU!", "save", false);
+          if (state.phase === "FLIGHT" && ball.position.z <= 0.65 && ball.position.z >= -0.35) {
+            if (Math.abs(ball.position.x - gkPhysics.x) < 1.15 && Math.abs(ball.position.y - (gkPhysics.y + 0.95)) < 1.15) {
+              finishKick("DEFENDEU!", "save", false, "Goleiro defendeu!");
             }
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0) {
             const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.12;
             const inY = ball.position.y < GOAL_H - 0.12;
-            if (inX && inY) finishKick("GOL !!!", "goal", true);
-            else finishKick("PARA FORA!", "miss", false);
+            if (inX && inY) finishKick("GOL !!!", "goal", true, "Gol!");
+            else finishKick("PARA FORA!", "miss", false, "Pra fora!");
           }
 
           const stoppedShort = ball.position.z > 0.6 && state.flightTime > 0.9 && Math.abs(ballVel.z) < 0.8 && ball.position.y <= 0.22;
           if (state.phase === "FLIGHT" && (stoppedShort || state.flightTime > 3.6)) {
-            finishKick("CHUTE FRACO !!!", "low", false);
+            finishKick("CHUTE FRACO !!!", "low", false, "Chute fraco!");
           }
         }
 
