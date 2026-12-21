@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-PT">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -208,7 +208,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.7</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.8</span></div>
       </div>
 
       <div class="screen" id="gameScreen">
@@ -216,7 +216,7 @@
 
         <div class="hud-top">
           <div class="hud-chip" id="hudMode">FALTA</div>
-          <div class="hud-chip">GOLOS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
+          <div class="hud-chip">GOLS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
         </div>
 
         <div class="hud-bottom">
@@ -283,23 +283,23 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.7</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.8</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.7";
-    const BUILD_DATE = "2026-12-20";
+    const GAME_VERSION = "1.0.8";
+    const BUILD_DATE = "2026-12-21";
     const CHANGELOG = [
       {
-        v: "1.0.7",
+        v: "1.0.8",
         date: BUILD_DATE,
-        notes: "Banner GOOOLLL!!!, alerta de risco de barreira na seta, curva mais fiel à mira, equilíbrio do guarda-redes em faltas, cursor oculto e voz em pt-PT."
+        notes: "Interface e narração em PT-BR (GOLS), curvatura reforçada na seta de mira e ponta trocada por flecha/chevron estilo videogame."
       },
       {
-        v: "1.0.6",
+        v: "1.0.7",
         date: "2026-12-20",
-        notes: "Hitboxes calibradas para barreira e goleiro e reação lateral mais justa."
+        notes: "Banner GOOOLLL!!!, alerta de risco de barreira na seta, curva mais fiel à mira e cursor oculto."
       }
     ];
 
@@ -342,7 +342,7 @@
         if (!("speechSynthesis" in window)) return;
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = "pt-PT"; u.pitch = pitch; u.rate = rate;
+        u.lang = "pt-BR"; u.pitch = pitch; u.rate = rate;
         window.speechSynthesis.speak(u);
       } catch (e) {}
     }
@@ -664,11 +664,25 @@
     scene.add(ball);
     const ballVel = new THREE.Vector3();
 
+    // Seta de mira estilo videogame (curva + chevron/flecha 3D)
     const aimGroup = new THREE.Group();
     const aimCurveMat = new THREE.LineBasicMaterial({ color: 0xfacc15 });
-    const aimHeadMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const aimHeadMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
     const aimCurveLine = new THREE.Line(new THREE.BufferGeometry(), aimCurveMat);
-    const aimArrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 12), aimHeadMat);
+
+    const aimArrowHead = new THREE.Group();
+    const wingGeo = new THREE.BoxGeometry(0.16, 0.85, 0.06);
+    const wingLeft = new THREE.Mesh(wingGeo, aimHeadMat);
+    wingLeft.position.set(-0.24, -0.25, 0);
+    wingLeft.rotation.z = -0.58;
+    const wingRight = new THREE.Mesh(wingGeo, aimHeadMat);
+    wingRight.position.set(0.24, -0.25, 0);
+    wingRight.rotation.z = 0.58;
+    const tipCore = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), aimHeadMat);
+    tipCore.position.set(0, 0.14, 0);
+    tipCore.rotation.y = Math.PI / 4;
+    aimArrowHead.add(wingLeft, wingRight, tipCore);
+
     aimGroup.add(aimCurveLine);
     aimGroup.add(aimArrowHead);
     scene.add(aimGroup);
@@ -692,21 +706,21 @@
       const h = HEIGHTS[state.heightIdx];
       const curveSpin = CURVES[state.curveIdx].spin;
       const pwr = state.charging ? Math.max(0.15, state.power) : 0.45;
-      const lenZ = Math.min(state.ballZStart - 0.6, 5.2 + pwr * 6.5);
+      const lenZ = Math.min(state.ballZStart - 0.6, 5.6 + pwr * 6.8);
       const endZ = state.ballZStart - lenZ;
-      const endY = 0.22 + (h.isLow ? 0.05 : h.vy * 0.12 * pwr);
-      const bendX = -curveSpin * 0.42;
+      const endY = 0.22 + (h.isLow ? 0.05 : h.vy * 0.14 * pwr);
+      const bendX = -curveSpin * 0.85;
 
       const p0 = new THREE.Vector3(state.ballXStart, 0.22, state.ballZStart);
       const p1 = new THREE.Vector3(
         (state.ballXStart + state.aimX) * 0.5 + bendX,
-        Math.max(0.35, endY * 0.9 + (h.isLow ? 0 : 0.85)),
+        Math.max(0.35, endY * 0.95 + (h.isLow ? 0 : 1.05)),
         state.ballZStart - lenZ * 0.5
       );
       const p2 = new THREE.Vector3(state.aimX, endY, endZ);
 
       const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
-      const pts = curve.getPoints(20);
+      const pts = curve.getPoints(28);
       aimCurveLine.geometry.dispose();
       aimCurveLine.geometry = new THREE.BufferGeometry().setFromPoints(pts);
 
@@ -715,7 +729,6 @@
       aimArrowHead.position.copy(tip);
       aimArrowHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
 
-      // Alerta visual de risco de barreira (RASTEIRA / POR BAIXO / MEIA com mira no centro)
       const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.32;
       const nearWallX = Math.abs(state.aimX - wallX) < halfWallWidth + 0.4;
       const lowHeightRisk = state.heightIdx <= 2;
@@ -830,8 +843,7 @@
       const speedZ = 11 + pwr * 25;
       const tEst = state.ballZStart / speedZ;
 
-      // Compensação mais suave para a bola respeitar melhor a seta em faltas
-      ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.22, h.isLow ? 0 : h.vy * (0.78 + pwr * 0.55), -speedZ);
+      ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.25, h.isLow ? 0 : h.vy * (0.78 + pwr * 0.55), -speedZ);
       if (wallActive) wallJumpVy = 3.8;
 
       const targetX = Math.max(-3.6, Math.min(3.6, state.aimX * 0.82 + (Math.random() - 0.5) * 0.9));
@@ -853,7 +865,7 @@
         state.goals++;
         kicker.material.map = kickerFrames.celebrate;
         kicker.material.needsUpdate = true;
-        narrate(speechText || "Golo!", 1.2, 1.05);
+        narrate(speechText || "Gol!", 1.2, 1.05);
       } else {
         narrate(speechText || "Para fora!", 0.95, 1.1);
       }
@@ -937,7 +949,7 @@
         if (!menuOpen && !changelogOpen && state.phase === "FLIGHT") {
           state.flightTime += dt;
           const h = HEIGHTS[state.heightIdx];
-          if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * 0.65 * dt;
+          if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * 0.72 * dt;
           if (!h.isLow) ballVel.y -= 9.8 * dt;
           ball.position.addScaledVector(ballVel, dt);
           if (ball.position.y < 0.18) { ball.position.y = 0.18; ballVel.y *= -0.35; ballVel.z *= 0.82; }
@@ -971,20 +983,20 @@
             const hitX = Math.abs(ball.position.x - gkPhysics.x) < 0.96;
             const hitY = Math.abs(ball.position.y - (gkPhysics.y + 1.15)) < 1.02;
             if (hitX && hitY) {
-              finishKick("DEFENDEU!", "save", false, "O guarda-redes defendeu!");
+              finishKick("DEFENDEU!", "save", false, "O goleiro defendeu!");
             }
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0) {
             const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.14;
             const inY = ball.position.y < GOAL_H - 0.14;
-            if (inX && inY) finishKick("GOOOLLL!!!", "goal", true, "Golo!");
+            if (inX && inY) finishKick("GOOOLLL!!!", "goal", true, "Gol!");
             else finishKick("PARA FORA!", "miss", false, "Para fora!");
           }
 
           const stoppedShort = ball.position.z > 0.6 && state.flightTime > 0.9 && Math.abs(ballVel.z) < 0.8 && ball.position.y <= 0.22;
           if (state.phase === "FLIGHT" && (stoppedShort || state.flightTime > 3.6)) {
-            finishKick("CHUTE FRACO !!!", "low", false, "Remate fraco!");
+            finishKick("CHUTE FRACO !!!", "low", false, "Chute fraco!");
           }
         }
 
