@@ -420,28 +420,13 @@
     fallbackStand.position.set(0, 4, -10);
     scene.add(fallbackStand);
 
-    const STAND_CANDIDATES = [
-      "arquibancada_por_do_sol.jpeg",
-      "arquibancada_por_do_sol.png",
-      "arquibancada_por_do_sol.jpg"
-    ];
     const texLoader = new THREE.TextureLoader();
-
-    function loadStandBackdrop(index = 0) {
-      if (index >= STAND_CANDIDATES.length) return;
-      texLoader.load(
-        STAND_CANDIDATES[index],
-        (tex) => {
-          tex.encoding = THREE.sRGBEncoding;
-          standBackdropMat.map = tex;
-          standBackdropMat.needsUpdate = true;
-          fallbackStand.visible = false;
-        },
-        undefined,
-        () => loadStandBackdrop(index + 1)
-      );
-    }
-    loadStandBackdrop();
+    texLoader.load("arquibancada_por_do_sol.jpeg", (tex) => {
+      tex.encoding = THREE.sRGBEncoding;
+      standBackdropMat.map = tex;
+      standBackdropMat.needsUpdate = true;
+      fallbackStand.visible = false;
+    });
 
     function applyLevelBackdrop(level) {
       const idx = Math.max(0, Math.min(4, level - 1));
@@ -465,40 +450,83 @@
     netBack.position.set(0, GOAL_H / 2, -GOAL_DEPTH); scene.add(netBack);
     let netShake = 0;
 
-    function makeDetailedSpriteTex(jersey, number, opts = {}) {
+    function makeFallbackSprite(jersey, number, opts = {}) {
       const c = document.createElement("canvas"); c.width = 160; c.height = 200;
       const g = c.getContext("2d");
-      g.fillStyle = "rgba(0,0,0,0.28)"; g.beginPath(); g.ellipse(80, 186, 38, 9, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = "rgba(0,0,0,0.32)"; g.beginPath(); g.ellipse(80, 186, 38, 9, 0, 0, Math.PI * 2); g.fill();
       g.fillStyle = "#f1c27d"; g.fillRect(58, 134, 15, 32); g.fillRect(87, 134, 15, 32);
       g.fillStyle = opts.shorts || "#1e293b"; g.fillRect(48, 112, 64, 28);
       g.fillStyle = jersey; g.strokeStyle = "#111827"; g.lineWidth = 4;
       g.fillRect(44, 72, 72, 44); g.strokeRect(44, 72, 72, 44);
       g.fillStyle = opts.gk ? jersey : "#f1c27d";
       g.fillRect(24, 78, 20, 32); g.fillRect(116, 78, 20, 32);
-      if (opts.gk) {
-        g.fillStyle = "#f8fafc"; g.fillRect(18, 102, 22, 16); g.fillRect(120, 102, 22, 16);
-      }
+      if (opts.gk) { g.fillStyle = "#facc15"; g.fillRect(18, 102, 22, 16); g.fillRect(120, 102, 22, 16); }
       g.fillStyle = "#111827"; g.fillRect(52, 164, 24, 14); g.fillRect(84, 164, 24, 14);
       g.fillStyle = "#ffffff"; g.font = "bold 24px monospace"; g.textAlign = "center"; g.fillText(number, 80, 102);
       g.fillStyle = "#f1c27d"; g.beginPath(); g.arc(80, 46, 26, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = opts.hair || "#1f2937"; g.beginPath(); g.arc(80, 37, 27, Math.PI, 0); g.fill();
-      return new THREE.CanvasTexture(c);
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
     }
 
-    const kicker = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDetailedSpriteTex("#dc2626", "10", { shorts: "#ffffff" }), transparent: true }));
-    kicker.scale.set(1.3, 1.65, 1); scene.add(kicker);
+    const kicker = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeFallbackSprite("#dc2626", "10", { shorts: "#ffffff" }), transparent: true }));
+    kicker.scale.set(1.5, 1.9, 1); scene.add(kicker);
 
-    const gk = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDetailedSpriteTex("#0d9488", "1", { gk: true, hair: "#3b2314" }), transparent: true }));
-    gk.scale.set(1.5, 1.85, 1); scene.add(gk);
+    const gk = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeFallbackSprite("#0d9488", "1", { gk: true, hair: "#3b2314" }), transparent: true }));
+    gk.scale.set(1.8, 2.15, 1); scene.add(gk);
 
     const wallGroup = new THREE.Group();
     const wallPlayers = [1, 2, 3, 4].map((n) => {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeDetailedSpriteTex("#db2777", String(n), { shorts: "#0f172a" }), transparent: true }));
-      sp.scale.set(1.25, 1.58, 1);
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: makeFallbackSprite("#db2777", String(n), { shorts: "#0f172a" }), transparent: true }));
+      sp.scale.set(1.4, 1.75, 1);
       wallGroup.add(sp);
       return sp;
     });
     scene.add(wallGroup);
+
+    // Recorte automático de sprites_anime.jpeg (grelha 3x1 ou 3x2) com remoção de fundo sólido
+    function sliceAndChromaKey(img, col, row, cols, rows) {
+      const sw = Math.floor(img.width / cols);
+      const sh = Math.floor(img.height / rows);
+      const c = document.createElement("canvas");
+      c.width = sw; c.height = sh;
+      const g = c.getContext("2d");
+      g.drawImage(img, col * sw, row * sh, sw, sh, 0, 0, sw, sh);
+
+      try {
+        const imgData = g.getImageData(0, 0, sw, sh);
+        const d = imgData.data;
+        const br = d[0], bg = d[1], bb = d[2];
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], gr = d[i + 1], b = d[i + 2];
+          const nearCorner = Math.abs(r - br) < 38 && Math.abs(gr - bg) < 38 && Math.abs(b - bb) < 38;
+          const isMagenta = r > 200 && gr < 70 && b > 200;
+          const isGreen = gr > 200 && r < 90 && b < 90;
+          if (nearCorner || isMagenta || isGreen) d[i + 3] = 0;
+        }
+        g.putImageData(imgData, 0, 0);
+      } catch (e) {}
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const animeImg = new Image();
+    animeImg.onload = () => {
+      try {
+        const cols = 3;
+        const rows = animeImg.height > animeImg.width * 0.55 ? 2 : 1;
+        kicker.material.map = sliceAndChromaKey(animeImg, 0, 0, cols, rows);
+        kicker.material.needsUpdate = true;
+        gk.material.map = sliceAndChromaKey(animeImg, 1, 0, cols, rows);
+        gk.material.needsUpdate = true;
+        const wallTex = sliceAndChromaKey(animeImg, 2, 0, cols, rows);
+        wallPlayers.forEach((sp) => { sp.material.map = wallTex; sp.material.needsUpdate = true; });
+      } catch (e) {}
+    };
+    animeImg.src = "sprites_anime.jpeg";
 
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
     scene.add(ball);
@@ -589,10 +617,10 @@
 
       ball.position.set(state.ballXStart, 0.18, state.ballZStart);
       ballVel.set(0, 0, 0);
-      kicker.position.set(state.ballXStart + 1.25, 0.9, state.ballZStart + 1.6);
+      kicker.position.set(state.ballXStart + 1.25, 0.96, state.ballZStart + 1.75);
 
       gkPhysics.x = 0; gkPhysics.y = 0; gkPhysics.vx = 0; gkPhysics.vy = 0; gkPhysics.jumping = false;
-      gk.position.set(0, 0.98, 0.35);
+      gk.position.set(0, 1.08, 0.42);
 
       wallGroup.visible = wallActive;
       wallJumpY = 0; wallJumpVy = 0;
@@ -601,7 +629,7 @@
         wallX = state.ballXStart * 0.5;
         wallPlayers.forEach((sp, i) => {
           sp.visible = i < wallCount;
-          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 1.15, 0.84, wallZ);
+          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 1.15, 0.9, wallZ);
         });
       }
 
@@ -796,7 +824,7 @@
           if (wallActive) {
             wallJumpVy -= 14 * dt;
             wallJumpY = Math.max(0, wallJumpY + wallJumpVy * dt);
-            wallPlayers.forEach((sp) => { sp.position.y = 0.84 + wallJumpY; });
+            wallPlayers.forEach((sp) => { sp.position.y = 0.9 + wallJumpY; });
             if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
               state.wallChecked = true;
               if (Math.abs(ball.position.x - wallX) < wallCount * 0.55 + 0.4 && ball.position.y < wallJumpY + 1.5) {
@@ -809,7 +837,7 @@
             gkPhysics.x += gkPhysics.vx * dt;
             gkPhysics.vy -= 13.5 * dt;
             gkPhysics.y = Math.max(0, gkPhysics.y + gkPhysics.vy * dt);
-            gk.position.set(gkPhysics.x, 0.98 + gkPhysics.y, 0.35);
+            gk.position.set(gkPhysics.x, 1.08 + gkPhysics.y, 0.42);
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
