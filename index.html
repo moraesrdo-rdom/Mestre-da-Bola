@@ -207,7 +207,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.1</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.2</span></div>
       </div>
 
       <div class="screen">
@@ -282,18 +282,23 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.1</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.2</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.1";
+    const GAME_VERSION = "1.0.2";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.1",
+        v: "1.0.2",
         date: BUILD_DATE,
-        notes: "Barreira com 4 jogadores (incluindo cabeludo), carregamento de goleiro/batedor em personagens/ e gramado listrado com linhas da área."
+        notes: "Batedor (batedor_costas / batedor_comemorando) e goleiro (inicio, salto, esquerda, direita) separados por movimento em personagens/."
+      },
+      {
+        v: "1.0.1",
+        date: "2026-12-20",
+        notes: "Barreira com 4 jogadores (careca, barba, bigode e cabeludo) e gramado listrado com linhas da área."
       },
       {
         v: "1.0.0",
@@ -301,11 +306,6 @@
         notes: "Modos Falta e Pênalti, arquibancada fixa e barreira com poses idle/jump."
       }
     ];
-
-    const PLAYER_ASSETS = {
-      kicker: ["personagens/batedor.jpeg", "personagens/batedor.png", "personagens/kicker.jpeg", "personagens/kicker.png"],
-      gk:     ["personagens/goleiro.jpeg", "personagens/goleiro.png", "personagens/gk.jpeg", "personagens/gk.png"]
-    };
 
     document.getElementById("topVersion").textContent = `v${GAME_VERSION}`;
     document.getElementById("versionBadge").textContent = `v${GAME_VERSION}`;
@@ -421,14 +421,12 @@
       fallbackStand.visible = false;
     });
 
-    // Campo com gramado listrado e marcações oficiais simplificadas
     function createFieldTexture() {
       const c = document.createElement("canvas");
       c.width = 1024;
       c.height = 1024;
       const g = c.getContext("2d");
 
-      // Faixas alternadas de grama
       const stripes = 14;
       const sh = c.height / stripes;
       for (let i = 0; i < stripes; i++) {
@@ -436,39 +434,33 @@
         g.fillRect(0, i * sh, c.width, sh + 1);
       }
 
-      // Escala aproximada (campo 56m x 72m; gol em z=0)
       const cx = c.width / 2;
-      const lineY = 240; // Linha de fundo
+      const lineY = 240;
       const pxPerMeterX = c.width / 56;
       const pxPerMeterZ = c.height / 72;
 
       g.strokeStyle = "rgba(255, 255, 255, 0.88)";
       g.lineWidth = 7;
 
-      // Linha de fundo
       g.beginPath();
       g.moveTo(40, lineY);
       g.lineTo(c.width - 40, lineY);
       g.stroke();
 
-      // Grande área (40.3m x 16.5m)
       const bigW = 40.3 * pxPerMeterX;
       const bigH = 16.5 * pxPerMeterZ;
       g.strokeRect(cx - bigW / 2, lineY, bigW, bigH);
 
-      // Pequena área (18.3m x 5.5m)
       const smallW = 18.3 * pxPerMeterX;
       const smallH = 5.5 * pxPerMeterZ;
       g.strokeRect(cx - smallW / 2, lineY, smallW, smallH);
 
-      // Marca do pênalti (11m)
       const penY = lineY + 11 * pxPerMeterZ;
       g.fillStyle = "rgba(255, 255, 255, 0.92)";
       g.beginPath();
       g.arc(cx, penY, 7, 0, Math.PI * 2);
       g.fill();
 
-      // Meia-lua da área
       const arcR = 9.15 * pxPerMeterX;
       g.beginPath();
       g.arc(cx, penY, arcR, 0.64, Math.PI - 0.64);
@@ -484,7 +476,7 @@
       new THREE.MeshLambertMaterial({ map: createFieldTexture() })
     );
     field.rotation.x = -Math.PI / 2;
-    field.position.z = 19; // Alinha linha de fundo próxima a z=0
+    field.position.z = 19;
     scene.add(field);
 
     const GOAL_W = 7.32, GOAL_H = 2.44, GOAL_DEPTH = 2.6;
@@ -505,7 +497,6 @@
 
       g.fillStyle = "rgba(0,0,0,0.34)";
       g.beginPath(); g.ellipse(96, 222, 44, 10, 0, 0, Math.PI * 2); g.fill();
-
       g.strokeStyle = "#0f172a"; g.lineWidth = 5;
 
       g.fillStyle = "#f1c27d";
@@ -552,7 +543,7 @@
       g.putImageData(imgData, 0, 0);
     }
 
-    function loadSpriteFile(path, onReady, onFail) {
+    function loadSpriteFile(path, onReady) {
       const img = new Image();
       img.onload = () => {
         try {
@@ -564,41 +555,53 @@
           const tex = new THREE.CanvasTexture(c);
           tex.encoding = THREE.sRGBEncoding;
           onReady(tex);
-        } catch (e) { if (onFail) onFail(); }
+        } catch (e) {}
       };
-      img.onerror = () => { if (onFail) onFail(); };
       img.src = `${path}?v=${GAME_VERSION}`;
     }
 
-    function loadFirstAvailable(paths, onReady) {
-      let i = 0;
-      const tryNext = () => {
-        if (i >= paths.length) return;
-        const p = paths[i++];
-        loadSpriteFile(p, onReady, tryNext);
-      };
-      tryNext();
+    const kickerFallback = createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" });
+    const kickerFrames = { back: kickerFallback, celebrate: kickerFallback };
+    const kicker = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: kickerFallback, transparent: true })
+    );
+    kicker.scale.set(1.6, 2.1, 1);
+    scene.add(kicker);
+
+    loadSpriteFile("personagens/batedor_costas.jpeg", (tex) => {
+      kickerFrames.back = tex;
+      if (state.phase !== "RESULT") { kicker.material.map = tex; kicker.material.needsUpdate = true; }
+    });
+    loadSpriteFile("personagens/batedor_comemorando.jpeg", (tex) => {
+      kickerFrames.celebrate = tex;
+    });
+
+    const gkFallback = createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" });
+    const gkFrames = { idle: gkFallback, jump: gkFallback, left: gkFallback, right: gkFallback };
+    const gk = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: gkFallback, transparent: true })
+    );
+    gk.scale.set(1.9, 2.35, 1);
+    scene.add(gk);
+
+    loadSpriteFile("personagens/goleiro_inicio.jpeg", (tex) => {
+      gkFrames.idle = tex;
+      if (!gkPhysics.jumping) { gk.material.map = tex; gk.material.needsUpdate = true; }
+    });
+    loadSpriteFile("personagens/goleiro_salto.jpeg", (tex) => { gkFrames.jump = tex; });
+    loadSpriteFile("personagens/goleiro_esquerda.jpeg", (tex) => { gkFrames.left = tex; });
+    loadSpriteFile("personagens/goleiro_direita.jpeg", (tex) => { gkFrames.right = tex; });
+
+    function setGkPose(pose) {
+      const next = gkFrames[pose] || gkFrames.idle;
+      if (gk.material.map !== next) {
+        gk.material.map = next;
+        gk.material.needsUpdate = true;
+      }
+      if (pose === "left" || pose === "right") gk.scale.set(2.5, 1.9, 1);
+      else gk.scale.set(1.9, 2.35, 1);
     }
 
-    const kicker = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" }), transparent: true })
-    );
-    kicker.scale.set(1.55, 1.95, 1); scene.add(kicker);
-    loadFirstAvailable(PLAYER_ASSETS.kicker, (tex) => {
-      kicker.material.map = tex;
-      kicker.material.needsUpdate = true;
-    });
-
-    const gk = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" }), transparent: true })
-    );
-    gk.scale.set(1.9, 2.25, 1); scene.add(gk);
-    loadFirstAvailable(PLAYER_ASSETS.gk, (tex) => {
-      gk.material.map = tex;
-      gk.material.needsUpdate = true;
-    });
-
-    // Barreira com os 4 jogadores (careca, barba, bigode e cabeludo)
     const wallGroup = new THREE.Group();
     const WALL_PAIRS = [
       { idle: "personagens/careca.jpeg",   jump: "personagens/careca1.jpeg"   },
@@ -698,10 +701,13 @@
 
       ball.position.set(state.ballXStart, 0.18, state.ballZStart);
       ballVel.set(0, 0, 0);
-      kicker.position.set(state.ballXStart + 1.25, 0.98, state.ballZStart + 1.75);
+      kicker.position.set(state.ballXStart + 1.25, 1.02, state.ballZStart + 1.75);
+      kicker.material.map = kickerFrames.back;
+      kicker.material.needsUpdate = true;
 
       gkPhysics.x = 0; gkPhysics.y = 0; gkPhysics.vx = 0; gkPhysics.vy = 0; gkPhysics.jumping = false;
       gk.position.set(0, 1.12, 0.42);
+      setGkPose("idle");
 
       wallGroup.visible = wallActive;
       wallJumpY = 0; wallJumpVy = 0;
@@ -774,14 +780,25 @@
       gkPhysics.vy = h.isLow ? 1.6 : 4.2;
       gkPhysics.jumping = true;
 
+      if (gkPhysics.vx < -0.5) setGkPose("left");
+      else if (gkPhysics.vx > 0.5) setGkPose("right");
+      else setGkPose("jump");
+
       sfxKickImpact(pwr); updatePowerUI(); updateAimLine();
     }
 
     function finishKick(text, cls, isGoal) {
       state.phase = "RESULT"; state.resultTimer = 1.8;
-      if (isGoal) { state.goals++; narrate("Gol!", 1.2, 1.05); }
-      else if (text.includes("FRACO")) narrate("Chute fraco!", 0.92, 1.1);
-      else narrate("Pra fora!", 0.95, 1.1);
+      if (isGoal) {
+        state.goals++;
+        kicker.material.map = kickerFrames.celebrate;
+        kicker.material.needsUpdate = true;
+        narrate("Gol!", 1.2, 1.05);
+      } else if (text.includes("FRACO")) {
+        narrate("Chute fraco!", 0.92, 1.1);
+      } else {
+        narrate("Pra fora!", 0.95, 1.1);
+      }
       updateHUD();
       showBanner(text, cls);
     }
