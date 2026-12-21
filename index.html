@@ -151,6 +151,14 @@
     .mode-menu-title { font-size: 15px; font-weight: 900; letter-spacing: 1.4px; color: var(--accent); }
     .mode-menu-sub { font-size: 9.5px; color: #e2e8f0; }
 
+    .weather-row { display: flex; gap: 6px; margin: 2px 0; }
+    .weather-pill {
+      padding: 5px 9px; font-family: inherit; font-size: 10px; font-weight: 900;
+      border-radius: 6px; border: 1px solid rgba(255,255,255,0.28);
+      background: rgba(15, 23, 42, 0.85); color: #cbd5e1; cursor: pointer;
+    }
+    .weather-pill.active { border-color: var(--accent); color: var(--accent); background: rgba(30, 41, 59, 0.98); }
+
     .menu-mode-btn {
       width: 206px; padding: 8px 12px; font-family: inherit; font-size: 11.5px; font-weight: 900;
       cursor: pointer; border-radius: 6px; background: rgba(15, 23, 42, 0.92); color: #f8fafc;
@@ -195,9 +203,9 @@
     .btn-b { background: linear-gradient(145deg, #3bb8a8, var(--btn-b)); width: 54px; height: 54px; }
     .btn-label { font-size: 10px; font-weight: bold; color: rgba(255,255,255,0.8); }
 
-    .meta-btns { display: flex; justify-content: center; gap: 20px; margin-top: 2px; }
+    .meta-btns { display: flex; justify-content: center; gap: 14px; margin-top: 2px; }
     .meta-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .pill { width: 56px; height: 15px; border-radius: 10px; border: none; background: #1f222c; transform: rotate(-14deg); cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.45); }
+    .pill { width: 52px; height: 15px; border-radius: 10px; border: none; background: #1f222c; transform: rotate(-14deg); cursor: pointer; box-shadow: 0 3px 0 rgba(0,0,0,0.45); }
     .pill.muted { background: #7f1d1d; }
     .hint { text-align: center; font-size: 10px; font-weight: bold; color: rgba(255,255,255,0.78); margin-top: 4px; }
     .ver-link { color: var(--accent); cursor: pointer; text-decoration: underline; }
@@ -208,7 +216,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.8</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.9</span></div>
       </div>
 
       <div class="screen" id="gameScreen">
@@ -216,6 +224,7 @@
 
         <div class="hud-top">
           <div class="hud-chip" id="hudMode">FALTA</div>
+          <div class="hud-chip">CLIMA: <span id="hudWeather">SOL</span></div>
           <div class="hud-chip">GOLS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
         </div>
 
@@ -235,7 +244,12 @@
 
         <div class="overlay-panel" id="modeMenu">
           <div class="mode-menu-title">MESTRE DA BOLA 3D</div>
-          <div class="mode-menu-sub">ESCOLHA O MODO DE JOGO</div>
+          <div class="mode-menu-sub">CENÁRIO ANIME &amp; CLIMA</div>
+          <div class="weather-row" id="menuWeatherRow">
+            <button type="button" class="weather-pill active" data-weather="SUN">SOL</button>
+            <button type="button" class="weather-pill" data-weather="RAIN">CHUVA</button>
+            <button type="button" class="weather-pill" data-weather="SNOW">NEVE</button>
+          </div>
           <button type="button" data-mode="1" class="menu-mode-btn penalty">PÊNALTI</button>
           <button type="button" data-mode="0" class="menu-mode-btn freekick">FALTA</button>
         </div>
@@ -278,28 +292,29 @@
 
     <div class="meta-btns">
       <div class="meta-wrap"><button class="pill" id="btnMode"></button><span class="btn-label">MODO</span></div>
+      <div class="meta-wrap"><button class="pill" id="btnWeather"></button><span class="btn-label">CLIMA</span></div>
       <div class="meta-wrap"><button class="pill" id="btnMute"></button><span class="btn-label" id="labelMute">VOZ: ON</span></div>
       <div class="meta-wrap"><button class="pill" id="btnReset"></button><span class="btn-label">RESET</span></div>
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.8</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.9</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.8";
+    const GAME_VERSION = "1.0.9";
     const BUILD_DATE = "2026-12-21";
     const CHANGELOG = [
       {
-        v: "1.0.8",
+        v: "1.0.9",
         date: BUILD_DATE,
-        notes: "Interface e narração em PT-BR (GOLS), curvatura reforçada na seta de mira e ponta trocada por flecha/chevron estilo videogame."
+        notes: "Cenários estilo anime com variação climática em tempo real (SOL, CHUVA e NEVE), iluminação dinâmica, relvado reativo e partículas 3D."
       },
       {
-        v: "1.0.7",
-        date: "2026-12-20",
-        notes: "Banner GOOOLLL!!!, alerta de risco de barreira na seta, curva mais fiel à mira e cursor oculto."
+        v: "1.0.8",
+        date: "2026-12-21",
+        notes: "Interface e narração em PT-BR (GOLS), curvatura reforçada na seta de mira e ponta trocada por flecha/chevron estilo videogame."
       }
     ];
 
@@ -348,6 +363,51 @@
     }
 
     const MODES = ["FALTA", "PÊNALTI"];
+    const WEATHER_ORDER = ["SUN", "RAIN", "SNOW"];
+    const WEATHER_PRESETS = {
+      SUN: {
+        label: "SOL",
+        sky: 0xe66538,
+        fog: 0x9a3412,
+        fogDensity: 0.009,
+        ambient: 0xffe4c4,
+        ambientInt: 0.98,
+        sun: 0xffb347,
+        sunInt: 1.05,
+        backdropTint: 0xffffff,
+        stripeA: "#22a047",
+        stripeB: "#177836",
+        snowSheetOpacity: 0
+      },
+      RAIN: {
+        label: "CHUVA",
+        sky: 0x283548,
+        fog: 0x1e293b,
+        fogDensity: 0.016,
+        ambient: 0x94a3b8,
+        ambientInt: 0.72,
+        sun: 0x64748b,
+        sunInt: 0.55,
+        backdropTint: 0x8da2b8,
+        stripeA: "#14532d",
+        stripeB: "#0f3d21",
+        snowSheetOpacity: 0
+      },
+      SNOW: {
+        label: "NEVE",
+        sky: 0x9bc4e2,
+        fog: 0xcbd5e1,
+        fogDensity: 0.014,
+        ambient: 0xe0f2fe,
+        ambientInt: 1.05,
+        sun: 0xffffff,
+        sunInt: 0.85,
+        backdropTint: 0xdbeafe,
+        stripeA: "#94c5b0",
+        stripeB: "#78b099",
+        snowSheetOpacity: 0.52
+      }
+    };
 
     const HEIGHTS = [
       { key: "POR BAIXO", vy: 0.0, isLow: true },
@@ -362,7 +422,7 @@
     ];
 
     const state = {
-      modeIdx: 0, heightIdx: 2, curveIdx: 1, aimX: 0,
+      modeIdx: 0, weather: "SUN", heightIdx: 2, curveIdx: 1, aimX: 0,
       goals: 0, shots: 0, charging: false, power: 0, powerDir: 1,
       phase: "MENU", flightTime: 0, resultTimer: 0,
       ballZStart: 18, ballXStart: 0, wallChecked: false
@@ -387,14 +447,23 @@
     });
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xd94e34);
-    scene.fog = new THREE.Fog(0x7c2d12, 55, 130);
+    scene.background = new THREE.Color(WEATHER_PRESETS.SUN.sky);
+    scene.fog = new THREE.FogExp2(WEATHER_PRESETS.SUN.fog, WEATHER_PRESETS.SUN.fogDensity);
     const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 180);
 
-    scene.add(new THREE.AmbientLight(0xffddbc, 0.9));
-    const sun = new THREE.DirectionalLight(0xff8a43, 0.9);
-    sun.position.set(5, 12, -25);
+    const ambientLight = new THREE.AmbientLight(0xffe4c4, 0.98);
+    scene.add(ambientLight);
+    const sun = new THREE.DirectionalLight(0xffb347, 1.05);
+    sun.position.set(5, 14, -25);
     scene.add(sun);
+
+    // Sol estilizado anime ao fundo
+    const animeSun = new THREE.Mesh(
+      new THREE.CircleGeometry(6.5, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffdf73, transparent: true, opacity: 0.92 })
+    );
+    animeSun.position.set(-14, 18, -34);
+    scene.add(animeSun);
 
     function resize() {
       const rect = canvas.parentElement.getBoundingClientRect();
@@ -423,7 +492,7 @@
       fallbackStand.visible = false;
     });
 
-    function createFieldTexture() {
+    function createAnimeFieldTexture(preset) {
       const c = document.createElement("canvas");
       c.width = 1024; c.height = 1024;
       const g = c.getContext("2d");
@@ -431,7 +500,7 @@
       const stripes = 14;
       const sh = c.height / stripes;
       for (let i = 0; i < stripes; i++) {
-        g.fillStyle = i % 2 === 0 ? "#1f7a34" : "#186329";
+        g.fillStyle = i % 2 === 0 ? preset.stripeA : preset.stripeB;
         g.fillRect(0, i * sh, c.width, sh + 1);
       }
 
@@ -440,7 +509,7 @@
       const pxPerMeterX = c.width / 56;
       const pxPerMeterZ = c.height / 72;
 
-      g.strokeStyle = "rgba(255, 255, 255, 0.88)";
+      g.strokeStyle = "rgba(255, 255, 255, 0.92)";
       g.lineWidth = 7;
       g.beginPath(); g.moveTo(40, lineY); g.lineTo(c.width - 40, lineY); g.stroke();
 
@@ -451,7 +520,7 @@
       g.strokeRect(cx - smallW / 2, lineY, smallW, smallH);
 
       const penY = lineY + 11 * pxPerMeterZ;
-      g.fillStyle = "rgba(255, 255, 255, 0.92)";
+      g.fillStyle = "rgba(255, 255, 255, 0.95)";
       g.beginPath(); g.arc(cx, penY, 7, 0, Math.PI * 2); g.fill();
 
       const arcR = 9.15 * pxPerMeterX;
@@ -462,13 +531,38 @@
       return tex;
     }
 
-    const field = new THREE.Mesh(
-      new THREE.PlaneGeometry(56, 72),
-      new THREE.MeshLambertMaterial({ map: createFieldTexture() })
-    );
+    const fieldMat = new THREE.MeshLambertMaterial({ map: createAnimeFieldTexture(WEATHER_PRESETS.SUN) });
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(56, 72), fieldMat);
     field.rotation.x = -Math.PI / 2;
     field.position.z = 19;
     scene.add(field);
+
+    const snowSheetMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0, depthWrite: false });
+    const snowSheet = new THREE.Mesh(new THREE.PlaneGeometry(54, 68), snowSheetMat);
+    snowSheet.rotation.x = -Math.PI / 2;
+    snowSheet.position.set(0, 0.015, 18);
+    scene.add(snowSheet);
+
+    // Partículas 3D de chuva e neve
+    const PARTICLE_COUNT = 520;
+    const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
+    const particleSpeeds = new Float32Array(PARTICLE_COUNT);
+    for (let i = 0; i < PARTICLE_COUNT; i++) {
+      particlePositions[i * 3] = (Math.random() - 0.5) * 44;
+      particlePositions[i * 3 + 1] = Math.random() * 22;
+      particlePositions[i * 3 + 2] = -10 + Math.random() * 40;
+      particleSpeeds[i] = 0.6 + Math.random() * 0.8;
+    }
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
+    const particleMat = new THREE.PointsMaterial({
+      color: 0xe2e8f0,
+      size: 0.22,
+      transparent: true,
+      opacity: 0
+    });
+    const weatherParticles = new THREE.Points(particleGeo, particleMat);
+    scene.add(weatherParticles);
 
     const GOAL_W = 9.0, GOAL_H = 3.25, GOAL_DEPTH = 3.2;
     const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
@@ -597,12 +691,7 @@
 
     const gkFallback = createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" });
     const gkFrames = {
-      idle: gkFallback,
-      jump: gkFallback,
-      left: gkFallback,
-      right: gkFallback,
-      lowLeft: gkFallback,
-      lowRight: gkFallback
+      idle: gkFallback, jump: gkFallback, left: gkFallback, right: gkFallback, lowLeft: gkFallback, lowRight: gkFallback
     };
     const gk = new THREE.Sprite(new THREE.SpriteMaterial({ map: gkFallback, transparent: true }));
     gk.scale.set(2.55, 3.15, 1);
@@ -664,7 +753,6 @@
     scene.add(ball);
     const ballVel = new THREE.Vector3();
 
-    // Seta de mira estilo videogame (curva + chevron/flecha 3D)
     const aimGroup = new THREE.Group();
     const aimCurveMat = new THREE.LineBasicMaterial({ color: 0xfacc15 });
     const aimHeadMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
@@ -673,22 +761,63 @@
     const aimArrowHead = new THREE.Group();
     const wingGeo = new THREE.BoxGeometry(0.16, 0.85, 0.06);
     const wingLeft = new THREE.Mesh(wingGeo, aimHeadMat);
-    wingLeft.position.set(-0.24, -0.25, 0);
-    wingLeft.rotation.z = -0.58;
+    wingLeft.position.set(-0.24, -0.25, 0); wingLeft.rotation.z = -0.58;
     const wingRight = new THREE.Mesh(wingGeo, aimHeadMat);
-    wingRight.position.set(0.24, -0.25, 0);
-    wingRight.rotation.z = 0.58;
+    wingRight.position.set(0.24, -0.25, 0); wingRight.rotation.z = 0.58;
     const tipCore = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.55, 4), aimHeadMat);
-    tipCore.position.set(0, 0.14, 0);
-    tipCore.rotation.y = Math.PI / 4;
+    tipCore.position.set(0, 0.14, 0); tipCore.rotation.y = Math.PI / 4;
     aimArrowHead.add(wingLeft, wingRight, tipCore);
-
-    aimGroup.add(aimCurveLine);
-    aimGroup.add(aimArrowHead);
+    aimGroup.add(aimCurveLine, aimArrowHead);
     scene.add(aimGroup);
 
     const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false };
     let wallJumpY = 0, wallJumpVy = 0, wallActive = false, wallCount = 0, wallX = 0, wallZ = 9;
+
+    function applyWeather(weatherKey) {
+      const key = WEATHER_PRESETS[weatherKey] ? weatherKey : "SUN";
+      state.weather = key;
+      const p = WEATHER_PRESETS[key];
+
+      scene.background.setHex(p.sky);
+      scene.fog.color.setHex(p.fog);
+      scene.fog.density = p.fogDensity;
+
+      ambientLight.color.setHex(p.ambient);
+      ambientLight.intensity = p.ambientInt;
+      sun.color.setHex(p.sun);
+      sun.intensity = p.sunInt;
+
+      standBackdropMat.color.setHex(p.backdropTint);
+      animeSun.visible = key === "SUN";
+
+      if (fieldMat.map) fieldMat.map.dispose();
+      fieldMat.map = createAnimeFieldTexture(p);
+      fieldMat.needsUpdate = true;
+
+      snowSheetMat.opacity = p.snowSheetOpacity;
+      if (key === "RAIN") {
+        particleMat.color.setHex(0x93c5fd);
+        particleMat.size = 0.16;
+        particleMat.opacity = 0.72;
+      } else if (key === "SNOW") {
+        particleMat.color.setHex(0xffffff);
+        particleMat.size = 0.34;
+        particleMat.opacity = 0.9;
+      } else {
+        particleMat.opacity = 0;
+      }
+
+      document.getElementById("hudWeather").textContent = p.label;
+      document.querySelectorAll("#menuWeatherRow .weather-pill").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.weather === key);
+      });
+    }
+
+    function cycleWeather() {
+      const idx = WEATHER_ORDER.indexOf(state.weather);
+      const next = WEATHER_ORDER[(idx + 1) % WEATHER_ORDER.length];
+      applyWeather(next);
+    }
 
     function updatePowerUI() {
       const pct = state.phase === "RESULT" ? 0 : Math.round(state.power * 100);
@@ -739,6 +868,7 @@
 
     function updateHUD() {
       document.getElementById("hudMode").textContent = MODES[state.modeIdx];
+      document.getElementById("hudWeather").textContent = WEATHER_PRESETS[state.weather].label;
       document.getElementById("hudGoals").textContent = state.goals;
       document.getElementById("hudShots").textContent = state.shots;
       document.getElementById("hudHeight").textContent = HEIGHTS[state.heightIdx].key;
@@ -821,6 +951,10 @@
     document.getElementById("versionBadge").addEventListener("click", openChangelog);
     document.getElementById("btnCloseChangelog").addEventListener("click", openModeMenu);
 
+    document.querySelectorAll("#menuWeatherRow .weather-pill").forEach((btn) => {
+      btn.addEventListener("click", () => applyWeather(btn.dataset.weather));
+    });
+
     function selectMode(idx) {
       state.modeIdx = idx; state.goals = 0; state.shots = 0;
       menuOpen = false; changelogOpen = false;
@@ -840,7 +974,8 @@
       const h = HEIGHTS[state.heightIdx];
       const curve = CURVES[state.curveIdx].spin;
       const pwr = Math.max(0.15, Math.min(1, state.power));
-      const speedZ = 11 + pwr * 25;
+      const weatherDrag = state.weather === "RAIN" ? 0.94 : 1.0;
+      const speedZ = (11 + pwr * 25) * weatherDrag;
       const tEst = state.ballZStart / speedZ;
 
       ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.25, h.isLow ? 0 : h.vy * (0.78 + pwr * 0.55), -speedZ);
@@ -900,6 +1035,7 @@
     window.addEventListener("pointercancel", releaseCharge);
 
     document.getElementById("btnMode").addEventListener("click", openModeMenu);
+    document.getElementById("btnWeather").addEventListener("click", cycleWeather);
     const btnMute = document.getElementById("btnMute");
     btnMute.addEventListener("click", () => {
       soundMuted = !soundMuted;
@@ -916,6 +1052,7 @@
       if (e.code === "ArrowUp" || e.code === "KeyW") document.getElementById("btnUp").click();
       if (e.code === "ArrowDown" || e.code === "KeyS") document.getElementById("btnDown").click();
       if (e.code === "KeyB" || e.code === "KeyC") document.getElementById("btnB").click();
+      if (e.code === "KeyT") cycleWeather();
       if (e.code === "Space" && !e.repeat && !menuOpen && !changelogOpen && state.phase === "AIM") {
         e.preventDefault(); state.charging = true; state.power = 0.08; state.powerDir = 1; updatePowerUI();
       }
@@ -927,13 +1064,37 @@
       if (e.code === "Space") releaseCharge();
     });
 
+    function updateWeatherParticles(dt) {
+      if (state.weather === "SUN") return;
+      const attr = particleGeo.getAttribute("position");
+      const arr = attr.array;
+      const isRain = state.weather === "RAIN";
+      const fallSpeed = isRain ? 28 : 4.2;
+      const windX = isRain ? -1.4 : Math.sin(performance.now() * 0.0012) * 1.1;
+
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        const idx = i * 3;
+        arr[idx] += windX * dt;
+        arr[idx + 1] -= fallSpeed * particleSpeeds[i] * dt;
+        if (arr[idx + 1] < 0.1) {
+          arr[idx] = (Math.random() - 0.5) * 44;
+          arr[idx + 1] = 20 + Math.random() * 4;
+          arr[idx + 2] = -10 + Math.random() * 40;
+        }
+      }
+      attr.needsUpdate = true;
+    }
+
     const clock = new THREE.Clock();
+    applyWeather("SUN");
     setupKick(); openModeMenu();
 
     function animate() {
       requestAnimationFrame(animate);
       try {
         const dt = Math.min(clock.getDelta(), 0.05);
+        updateWeatherParticles(dt);
+
         if (!menuOpen && !changelogOpen && state.phase === "AIM") {
           if (holdLeft) state.aimX = Math.max(-5.0, state.aimX - dt * 4.8);
           if (holdRight) state.aimX = Math.min(5.0, state.aimX + dt * 4.8);
@@ -952,7 +1113,12 @@
           if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * 0.72 * dt;
           if (!h.isLow) ballVel.y -= 9.8 * dt;
           ball.position.addScaledVector(ballVel, dt);
-          if (ball.position.y < 0.18) { ball.position.y = 0.18; ballVel.y *= -0.35; ballVel.z *= 0.82; }
+          if (ball.position.y < 0.18) {
+            ball.position.y = 0.18;
+            const bounce = state.weather === "RAIN" ? -0.22 : -0.35;
+            ballVel.y *= bounce;
+            ballVel.z *= 0.82;
+          }
 
           if (wallActive) {
             wallJumpVy -= 14 * dt;
