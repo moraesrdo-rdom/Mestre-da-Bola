@@ -127,12 +127,12 @@
     .power-fill { width: 0%; height: 100%; border-radius: 999px; background: #38bdf8; }
 
     .banner {
-      position: absolute; top: 42%; left: 0; right: 0;
+      position: absolute; top: 22%; left: 0; right: 0;
       transform: translateY(-50%) scale(0.9);
-      text-align: center; padding: 9px 8px;
-      background: rgba(8, 12, 20, 0.92);
+      text-align: center; padding: 6px 8px;
+      background: rgba(8, 12, 20, 0.88);
       border-top: 2px solid var(--accent); border-bottom: 2px solid var(--accent);
-      font-size: 16px; font-weight: 900; letter-spacing: 1.2px;
+      font-size: 14px; font-weight: 900; letter-spacing: 1.2px;
       opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease; z-index: 10;
     }
     .banner.show { opacity: 1; transform: translateY(-50%) scale(1); }
@@ -209,7 +209,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.3.0</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.3.1</span></div>
       </div>
 
       <div class="screen" id="gameScreen">
@@ -282,38 +282,122 @@
 
     <div class="meta-btns">
       <div class="meta-wrap"><button class="pill" id="btnMode"></button><span class="btn-label">MODO</span></div>
-      <div class="meta-wrap"><button class="pill" id="btnMute"></button><span class="btn-label" id="labelMute">VOZ: OFF</span></div>
+      <div class="meta-wrap"><button class="pill" id="btnMute"></button><span class="btn-label" id="labelMute">VOZ: ON</span></div>
       <div class="meta-wrap"><button class="pill" id="btnReset"></button><span class="btn-label">RESET</span></div>
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.3.0</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.3.1</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.3.0";
+    const GAME_VERSION = "1.3.1";
     const BUILD_DATE = "2026-12-21";
     const SAVE_KEY = "mestre_bola_campaign_v1";
     const CHANGELOG = [
       {
-        v: "1.3.0",
+        v: "1.3.1",
         date: BUILD_DATE,
-        notes: "Painel de publicidade LED atrás do gol com propagandas em rolagem; exibe GOOOLLLLLL!!!!! no gol e HUUUUUUUUUUUUUUUUU!!!!! no erro. Áudios ignorados por enquanto."
+        notes: "Painel LED atrás do gol maior e mais legível; banner movido para cima (22%) para não cobrir o LED; áudio reativado com toggle VOZ: ON/OFF."
       },
       {
-        v: "1.2.1",
+        v: "1.3.0",
         date: "2026-12-21",
-        notes: "Torcida 3D removida; bola estufando a rede no gol."
+        notes: "Painel de publicidade LED atrás do gol com GOOOLLLLLL!!!!! e HUUUUUUUUUUUUUUUUU!!!!!."
       }
     ];
 
     document.getElementById("topVersion").textContent = `v${GAME_VERSION}`;
     document.getElementById("versionBadge").textContent = `v${GAME_VERSION}`;
 
-    // Áudios ignorados por enquanto
-    const soundMuted = true;
-    document.getElementById("labelMute").textContent = "VOZ: OFF";
+    let audioCtx = null, soundMuted = false;
+
+    function getAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+
+    function sfxWhistle() {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.setValueAtTime(2820, now);
+        gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.21);
+      } catch (e) {}
+    }
+
+    function sfxKickImpact(power = 0.7) {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
+        osc.type = "triangle"; osc.frequency.setValueAtTime(120 + power * 70, now); osc.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+        gain.gain.setValueAtTime(0.18, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+        osc.connect(gain); gain.connect(ctx.destination); osc.start(now); osc.stop(now + 0.16);
+      } catch (e) {}
+    }
+
+    function sfxNetHit() {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 0.24);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.45));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass"; filter.frequency.setValueAtTime(980, now); filter.Q.setValueAtTime(1.4, now);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.24, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function sfxBooCrowd() {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        const len = Math.floor(ctx.sampleRate * 1.15);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < len; i++) {
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          const env = Math.sin(Math.min(1, i / (len * 0.2)) * Math.PI * 0.5) * Math.exp(-i / (len * 0.85));
+          d[i] = (b0 + b1 + b2) * env * 1.8;
+        }
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass"; filter.Q.value = 3.0;
+        filter.frequency.setValueAtTime(340, now); filter.frequency.linearRampToValueAtTime(230, now + 1.1);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.32, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.15);
+        src.connect(filter); filter.connect(gain); filter.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function narrate(text, pitch = 1.0, rate = 1.0) {
+      if (soundMuted) return;
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = "pt-BR"; u.pitch = pitch; u.rate = rate;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
 
     const MODES = ["FALTA", "PÊNALTI", "CAMPANHA"];
     const WEATHER_ORDER = ["SUN", "RAIN"];
@@ -436,23 +520,21 @@
       fallbackStand.visible = false;
     });
 
-    // Painel de publicidade (LED) na faixa logo atrás do gol
+    // Painel LED de publicidade atrás do gol (maior e mais legível)
     const boardCanvas = document.createElement("canvas");
-    boardCanvas.width = 1024;
-    boardCanvas.height = 128;
+    boardCanvas.width = 1280;
+    boardCanvas.height = 160;
     const boardCtx = boardCanvas.getContext("2d");
     const boardTex = new THREE.CanvasTexture(boardCanvas);
     boardTex.encoding = THREE.sRGBEncoding;
-    boardTex.wrapS = THREE.RepeatWrapping;
-    boardTex.wrapT = THREE.ClampToEdgeWrapping;
 
     const ADS = [
       { label: "RDOM • POCKET", bg: "#0f172a", fg: "#ffcc00" },
-      { label: "MATRIZ GLOBAL", bg: "#1e3a8a", fg: "#ffffff" },
-      { label: "RADARGEEKTV", bg: "#7c2d12", fg: "#fdba74" },
-      { label: "RM SABORES", bg: "#4c1d95", fg: "#f5d0fe" },
+      { label: "MATRIZ GLOBAL", bg: "#1d4ed8", fg: "#ffffff" },
+      { label: "RADARGEEKTV", bg: "#c2410c", fg: "#fef08a" },
+      { label: "RM SABORES", bg: "#6d28d9", fg: "#fae8ff" },
       { label: "MINOS", bg: "#111827", fg: "#4ade80" },
-      { label: "MESTRE DA BOLA", bg: "#064e3b", fg: "#fde047" }
+      { label: "MESTRE DA BOLA", bg: "#047857", fg: "#fde047" }
     ];
 
     function renderAdBoardTexture(mode = "ADS", scrollPx = 0) {
@@ -462,40 +544,39 @@
         boardCtx.fillStyle = "#052e16";
         boardCtx.fillRect(0, 0, w, h);
         boardCtx.strokeStyle = "#4ade80";
-        boardCtx.lineWidth = 8;
-        boardCtx.strokeRect(4, 4, w - 8, h - 8);
+        boardCtx.lineWidth = 12;
+        boardCtx.strokeRect(6, 6, w - 12, h - 12);
         boardCtx.fillStyle = "#4ade80";
-        boardCtx.font = "900 58px 'Courier New', monospace";
+        boardCtx.font = "900 78px 'Courier New', monospace";
         boardCtx.textAlign = "center";
         boardCtx.textBaseline = "middle";
-        const offset = ((scrollPx % 220) + 220) % 220 - 110;
-        boardCtx.fillText("GOOOLLLLLL!!!!!", w / 2 + offset * 0.25, h / 2 + 2);
+        const offset = Math.sin(scrollPx * 0.025) * 45;
+        boardCtx.fillText("GOOOLLLLLL!!!!!", w / 2 + offset, h / 2 + 3);
       } else if (mode === "BOO") {
         boardCtx.fillStyle = "#450a0a";
         boardCtx.fillRect(0, 0, w, h);
         boardCtx.strokeStyle = "#f87171";
-        boardCtx.lineWidth = 8;
-        boardCtx.strokeRect(4, 4, w - 8, h - 8);
+        boardCtx.lineWidth = 12;
+        boardCtx.strokeRect(6, 6, w - 12, h - 12);
         boardCtx.fillStyle = "#fde047";
-        boardCtx.font = "900 52px 'Courier New', monospace";
+        boardCtx.font = "900 66px 'Courier New', monospace";
         boardCtx.textAlign = "center";
         boardCtx.textBaseline = "middle";
-        const offset = ((scrollPx % 220) + 220) % 220 - 110;
-        boardCtx.fillText("HUUUUUUUUUUUUUUUUU!!!!!", w / 2 + offset * 0.2, h / 2 + 2);
+        const offset = Math.sin(scrollPx * 0.025) * 40;
+        boardCtx.fillText("HUUUUUUUUUUUUUUUUU!!!!!", w / 2 + offset, h / 2 + 3);
       } else {
-        const segW = 256;
+        const segW = 320;
         const shift = ((scrollPx % (ADS.length * segW)) + ADS.length * segW) % (ADS.length * segW);
         for (let i = -1; i <= Math.ceil(w / segW) + 1; i++) {
           const idx = (((i + Math.floor(shift / segW)) % ADS.length) + ADS.length) % ADS.length;
           const ad = ADS[idx];
           const x = i * segW - (shift % segW);
           boardCtx.fillStyle = ad.bg;
-          boardCtx.fillRect(x, 0, segW + 1, h);
+          boardCtx.fillRect(x, 0, segW + 2, h);
           boardCtx.fillStyle = ad.fg;
-          boardCtx.fillRect(x, 0, segW, 8);
-          boardCtx.fillRect(x, h - 8, segW, 8);
-          boardCtx.fillStyle = ad.fg;
-          boardCtx.font = "900 28px 'Courier New', monospace";
+          boardCtx.fillRect(x, 0, segW, 12);
+          boardCtx.fillRect(x, h - 12, segW, 12);
+          boardCtx.font = "900 34px 'Courier New', monospace";
           boardCtx.textAlign = "center";
           boardCtx.textBaseline = "middle";
           boardCtx.fillText(ad.label, x + segW / 2, h / 2 + 2);
@@ -505,12 +586,12 @@
     }
 
     const adBoardMat = new THREE.MeshBasicMaterial({ map: boardTex });
-    const adBoardLeft = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.55), adBoardMat);
-    adBoardLeft.position.set(-12.2, 1.05, -5.4);
+    const adBoardLeft = new THREE.Mesh(new THREE.PlaneGeometry(16.2, 1.95), adBoardMat);
+    adBoardLeft.position.set(-12.6, 1.25, -4.8);
     scene.add(adBoardLeft);
 
-    const adBoardRight = new THREE.Mesh(new THREE.PlaneGeometry(14.5, 1.55), adBoardMat);
-    adBoardRight.position.set(12.2, 1.05, -5.4);
+    const adBoardRight = new THREE.Mesh(new THREE.PlaneGeometry(16.2, 1.95), adBoardMat);
+    adBoardRight.position.set(12.6, 1.25, -4.8);
     scene.add(adBoardRight);
 
     renderAdBoardTexture("ADS", 0);
@@ -862,6 +943,7 @@
 
       camera.position.set(state.ballXStart * 0.25, 3.65, state.ballZStart + 7.2);
       camera.lookAt(0, 1.45, -0.5);
+      if (!menuOpen && !changelogOpen && !isPenaltySpot) sfxWhistle();
       syncScreenCursor(); updateHUD(); updatePowerUI(); updateAimLine();
     }
 
@@ -901,7 +983,7 @@
       menuOpen = false; changelogOpen = false;
       document.getElementById("modeMenu").style.display = "none";
       document.getElementById("changelogModal").style.display = "none";
-      setupKick();
+      sfxWhistle(); setupKick();
     }
 
     document.querySelectorAll(".menu-mode-btn[data-mode]").forEach((btn) => {
@@ -933,7 +1015,7 @@
       else if (gkPhysics.vx > 0.5) setGkPose(isLowShot ? "lowRight" : "right");
       else setGkPose("jump");
 
-      updatePowerUI(); updateAimLine();
+      sfxKickImpact(pwr); updatePowerUI(); updateAimLine();
     }
 
     function applyCampaignOutcome(isGoal) {
@@ -986,7 +1068,12 @@
         state.netRipple = 1.0;
         state.netHitDone = true;
         ballVel.multiplyScalar(0.18);
+        sfxNetHit();
         kicker.material.map = kickerFrames.celebrate; kicker.material.needsUpdate = true;
+        narrate("Goooollllll!", 1.25, 0.92);
+      } else {
+        sfxBooCrowd();
+        narrate("Buuuuuuuuuuu!", 0.72, 0.85);
       }
       if (MODES[state.modeIdx] === "CAMPANHA") {
         applyCampaignOutcome(isGoal);
@@ -1023,7 +1110,12 @@
     window.addEventListener("pointercancel", releaseCharge);
 
     document.getElementById("btnMode").addEventListener("click", openModeMenu);
-    document.getElementById("btnMute").classList.add("muted");
+    const btnMute = document.getElementById("btnMute");
+    btnMute.addEventListener("click", () => {
+      soundMuted = !soundMuted;
+      btnMute.classList.toggle("muted", soundMuted);
+      document.getElementById("labelMute").textContent = soundMuted ? "VOZ: OFF" : "VOZ: ON";
+    });
     document.getElementById("btnReset").addEventListener("click", () => {
       state.goals = 0; state.shots = 0;
       if (MODES[state.modeIdx] === "CAMPANHA") resetCampaignState();
@@ -1078,7 +1170,7 @@
         updateWeatherParticles(dt);
         updateNetRipple(dt);
 
-        const boardSpeed = state.boardMode === "ADS" ? 95 : 220;
+        const boardSpeed = state.boardMode === "ADS" ? 110 : 240;
         state.boardScroll += dt * boardSpeed;
         renderAdBoardTexture(state.boardMode, state.boardScroll);
 
