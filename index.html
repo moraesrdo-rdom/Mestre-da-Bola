@@ -209,7 +209,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.1.0</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.1.1</span></div>
       </div>
 
       <div class="screen" id="gameScreen">
@@ -287,24 +287,24 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.1.0</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.1.1</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.1.0";
+    const GAME_VERSION = "1.1.1";
     const BUILD_DATE = "2026-12-21";
     const SAVE_KEY = "mestre_bola_campaign_v1";
     const CHANGELOG = [
       {
-        v: "1.1.0",
+        v: "1.1.1",
         date: BUILD_DATE,
-        notes: "Modo CAMPANHA (5 níveis, meta 6 gols, erro zera meta, série de 3 pênaltis entre níveis, barreira 1-4, velocidade do goleiro +5% nv5 e +2% por série) com save local."
+        notes: "4 bolas integradas na pasta bola/ (bola1.png a bola4.png): alternadas ao escolher PÊNALTI ou FALTA, e progressivas no modo CAMPANHA (bola4 nos níveis 4 e 5)."
       },
       {
-        v: "1.0.10",
+        v: "1.1.0",
         date: "2026-12-21",
-        notes: "Clima aleatório (SOL, CHUVA ou NEVE) a cada cobrança; botões de escolha de clima removidos."
+        notes: "Modo CAMPANHA (5 níveis, meta 6 gols, erro zera meta, série de 3 pênaltis entre níveis, barreira 1-4, velocidade do goleiro +5% nv5 e +2% por série) com save local."
       }
     ];
 
@@ -408,6 +408,8 @@
       goals: 0, shots: 0, charging: false, power: 0, powerDir: 1,
       phase: "MENU", flightTime: 0, resultTimer: 0,
       ballZStart: 18, ballXStart: 0, wallChecked: false,
+      ballIndex: 0,
+      altCycle: { FALTA: 0, "PÊNALTI": 0 },
       campaign: {
         level: 1,
         levelGoals: 0,
@@ -592,6 +594,57 @@
       img.src = `${path}?v=${GAME_VERSION}`;
     }
 
+    function createFallbackBallTexture(accentColor) {
+      const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+      const g = c.getContext("2d");
+      g.fillStyle = "#f8fafc"; g.fillRect(0, 0, 128, 128);
+      g.fillStyle = accentColor;
+      g.beginPath(); g.arc(64, 64, 22, 0, Math.PI * 2); g.fill();
+      g.fillRect(0, 12, 128, 14); g.fillRect(0, 102, 128, 14);
+      const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; return tex;
+    }
+
+    const BALL_FILES = [
+      "bola/bola1.png",
+      "bola/bola2.png",
+      "bola/bola3.png",
+      "bola/bola4.png"
+    ];
+    const BALL_FALLBACK_COLORS = ["#111827", "#f97316", "#06b6d4", "#16a34a"];
+    const ballTextures = BALL_FILES.map((file, idx) => {
+      const fb = createFallbackBallTexture(BALL_FALLBACK_COLORS[idx]);
+      loadSpriteFile(file, (tex) => {
+        ballTextures[idx] = tex;
+        if (state.ballIndex === idx) applyBallSkin(idx);
+      });
+      return fb;
+    });
+
+    const ballMat = new THREE.MeshStandardMaterial({ map: ballTextures[0], roughness: 0.45 });
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), ballMat);
+    scene.add(ball);
+    const ballVel = new THREE.Vector3();
+
+    function applyBallSkin(idx) {
+      const safeIdx = ((idx % 4) + 4) % 4;
+      state.ballIndex = safeIdx;
+      ballMat.map = ballTextures[safeIdx];
+      ballMat.needsUpdate = true;
+    }
+
+    function syncBallForCurrentMode() {
+      const mode = MODES[state.modeIdx];
+      if (mode === "CAMPANHA") {
+        const lvl = state.campaign.level;
+        const idx = lvl >= 4 ? 3 : Math.max(0, lvl - 1);
+        applyBallSkin(idx);
+        return;
+      }
+      const cycle = state.altCycle[mode] || 0;
+      applyBallSkin(cycle);
+      state.altCycle[mode] = (cycle + 1) % 4;
+    }
+
     const kickerFallback = createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" });
     const kickerFrames = { back: kickerFallback, celebrate: kickerFallback };
     const kicker = new THREE.Sprite(new THREE.SpriteMaterial({ map: kickerFallback, transparent: true }));
@@ -639,10 +692,6 @@
       loadSpriteFile(pair.jump, (tex) => { frames.jump = tex; if (wallJumpY > 0.05) { sp.material.map = tex; sp.material.needsUpdate = true; } });
       return frames;
     });
-
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-    scene.add(ball);
-    const ballVel = new THREE.Vector3();
 
     const aimGroup = new THREE.Group();
     const aimCurveMat = new THREE.LineBasicMaterial({ color: 0xfacc15 });
@@ -751,6 +800,8 @@
     function setupKick() {
       applyRandomWeather();
       const mode = MODES[state.modeIdx];
+      if (mode === "CAMPANHA") syncBallForCurrentMode();
+
       state.phase = (menuOpen || changelogOpen) ? "MENU" : "AIM";
       state.charging = false; state.power = 0; state.powerDir = 1;
       state.flightTime = 0; state.wallChecked = false; state.aimX = 0;
@@ -821,6 +872,7 @@
     function selectMode(idx) {
       state.modeIdx = idx; state.goals = 0; state.shots = 0;
       if (MODES[idx] === "CAMPANHA") resetCampaignState();
+      syncBallForCurrentMode();
       menuOpen = false; changelogOpen = false;
       document.getElementById("modeMenu").style.display = "none";
       document.getElementById("changelogModal").style.display = "none";
@@ -1015,6 +1067,9 @@
           if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * 0.72 * dt;
           if (!h.isLow) ballVel.y -= 9.8 * dt;
           ball.position.addScaledVector(ballVel, dt);
+          ball.rotation.x += ballVel.z * 0.18 * dt;
+          ball.rotation.y += CURVES[state.curveIdx].spin * 0.4 * dt;
+
           if (ball.position.y < 0.18) {
             ball.position.y = 0.18;
             ballVel.y *= (state.weather === "RAIN" ? -0.22 : -0.35);
