@@ -207,7 +207,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.4</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.5</span></div>
       </div>
 
       <div class="screen">
@@ -282,28 +282,28 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.4</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.5</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.4";
+    const GAME_VERSION = "1.0.5";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.4",
+        v: "1.0.5",
         date: BUILD_DATE,
+        notes: "Mergulhos baixos do goleiro (esquerda e direita), barreira afastada para 7.0m com salto 3.8 e hitbox fiel aos 4 jogadores."
+      },
+      {
+        v: "1.0.4",
+        date: "2026-12-20",
         notes: "Gol com profundidade 3D completa (redes laterais, teto e sombra interna) e tamanho de gol/goleiro proporcional ao batedor."
       },
       {
         v: "1.0.3",
         date: "2026-12-20",
         notes: "Seta curva de mira em 3D, narração específica para defesa e barreira, e barreira mais próxima e compacta."
-      },
-      {
-        v: "1.0.2",
-        date: "2026-12-20",
-        notes: "Batedor e goleiro separados por movimento em personagens/."
       }
     ];
 
@@ -468,19 +468,16 @@
     field.position.z = 19;
     scene.add(field);
 
-    // Gol maior e proporcional ao batedor, com profundidade 3D completa
     const GOAL_W = 9.0, GOAL_H = 3.25, GOAL_DEPTH = 3.2;
     const postMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
     const backPostMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db });
     function addPost(geo, x, y, z, mat = postMat) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; }
 
-    // Traves frontais
     addPost(new THREE.CylinderGeometry(0.11, 0.11, GOAL_H, 12), -GOAL_W / 2, GOAL_H / 2, 0);
     addPost(new THREE.CylinderGeometry(0.11, 0.11, GOAL_H, 12), GOAL_W / 2, GOAL_H / 2, 0);
     const crossbar = addPost(new THREE.CylinderGeometry(0.11, 0.11, GOAL_W + 0.22, 12), 0, GOAL_H, 0);
     crossbar.rotation.z = Math.PI / 2;
 
-    // Estrutura traseira / escoras de profundidade
     addPost(new THREE.CylinderGeometry(0.06, 0.06, GOAL_H, 8), -GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH, backPostMat);
     addPost(new THREE.CylinderGeometry(0.06, 0.06, GOAL_H, 8), GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH, backPostMat);
     const backBar = addPost(new THREE.CylinderGeometry(0.06, 0.06, GOAL_W, 8), 0, GOAL_H, -GOAL_DEPTH, backPostMat);
@@ -490,7 +487,6 @@
     const rightTopBar = addPost(new THREE.CylinderGeometry(0.06, 0.06, GOAL_DEPTH, 8), GOAL_W / 2, GOAL_H, -GOAL_DEPTH / 2, backPostMat);
     rightTopBar.rotation.x = Math.PI / 2;
 
-    // Sombra interna no chão do gol para destacar a profundidade
     const goalFloorShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(GOAL_W, GOAL_DEPTH),
       new THREE.MeshBasicMaterial({ color: 0x052e16, transparent: true, opacity: 0.45 })
@@ -499,7 +495,6 @@
     goalFloorShadow.position.set(0, 0.02, -GOAL_DEPTH / 2);
     scene.add(goalFloorShadow);
 
-    // Malha das redes (fundo, laterais e teto)
     const netMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, wireframe: true, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
     const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 14, 7), netMat);
     netBack.position.set(0, GOAL_H / 2, -GOAL_DEPTH); scene.add(netBack);
@@ -599,7 +594,14 @@
     loadSpriteFile("personagens/batedor_comemorando.jpeg", (tex) => { kickerFrames.celebrate = tex; });
 
     const gkFallback = createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" });
-    const gkFrames = { idle: gkFallback, jump: gkFallback, left: gkFallback, right: gkFallback };
+    const gkFrames = {
+      idle: gkFallback,
+      jump: gkFallback,
+      left: gkFallback,
+      right: gkFallback,
+      lowLeft: gkFallback,
+      lowRight: gkFallback
+    };
     const gk = new THREE.Sprite(new THREE.SpriteMaterial({ map: gkFallback, transparent: true }));
     gk.scale.set(2.55, 3.15, 1);
     scene.add(gk);
@@ -611,12 +613,17 @@
     loadSpriteFile("personagens/goleiro_salto.jpeg", (tex) => { gkFrames.jump = tex; });
     loadSpriteFile("personagens/goleiro_esquerda.jpeg", (tex) => { gkFrames.left = tex; });
     loadSpriteFile("personagens/goleiro_direita.jpeg", (tex) => { gkFrames.right = tex; });
+    loadSpriteFile("personagens/goleiro_pulo_baixo_esquerda.jpeg", (tex) => { gkFrames.lowLeft = tex; });
+    loadSpriteFile("personagens/goleiro_pulo_baixo_direita.jpeg", (tex) => { gkFrames.lowRight = tex; });
 
     function setGkPose(pose) {
       const next = gkFrames[pose] || gkFrames.idle;
       if (gk.material.map !== next) { gk.material.map = next; gk.material.needsUpdate = true; }
-      if (pose === "left" || pose === "right") gk.scale.set(3.35, 2.55, 1);
-      else gk.scale.set(2.55, 3.15, 1);
+      if (pose === "left" || pose === "right" || pose === "lowLeft" || pose === "lowRight") {
+        gk.scale.set(3.35, 2.55, 1);
+      } else {
+        gk.scale.set(2.55, 3.15, 1);
+      }
     }
 
     const wallGroup = new THREE.Group();
@@ -754,7 +761,7 @@
       wallGroup.visible = wallActive;
       wallJumpY = 0; wallJumpVy = 0;
       if (wallActive) {
-        wallZ = state.ballZStart - 5.4;
+        wallZ = state.ballZStart - 7.0;
         wallX = state.ballXStart * 0.45;
         wallPlayers.forEach((sp, i) => {
           sp.visible = i < wallCount;
@@ -764,7 +771,6 @@
         });
       }
 
-      // Câmera levemente mais alta para destacar a profundidade da caixa do gol
       camera.position.set(state.ballXStart * 0.25, 3.65, state.ballZStart + 7.2);
       camera.lookAt(0, 1.45, -0.5);
       if (!menuOpen && !changelogOpen && !isPenaltySpot) sfxWhistle();
@@ -816,15 +822,16 @@
       const tEst = state.ballZStart / speedZ;
 
       ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.38, h.isLow ? 0 : h.vy * (0.75 + pwr * 0.55), -speedZ);
-      if (wallActive) wallJumpVy = 5.2;
+      if (wallActive) wallJumpVy = 3.8;
 
       const targetX = Math.max(-3.6, Math.min(3.6, state.aimX * 0.78 + (Math.random() - 0.5) * 1.1));
+      const isLowShot = h.isLow || state.heightIdx === 1;
       gkPhysics.vx = (targetX - gkPhysics.x) * 2.2;
-      gkPhysics.vy = h.isLow ? 1.8 : 4.5;
+      gkPhysics.vy = isLowShot ? 0.8 : 4.5;
       gkPhysics.jumping = true;
 
-      if (gkPhysics.vx < -0.5) setGkPose("left");
-      else if (gkPhysics.vx > 0.5) setGkPose("right");
+      if (gkPhysics.vx < -0.5) setGkPose(isLowShot ? "lowLeft" : "left");
+      else if (gkPhysics.vx > 0.5) setGkPose(isLowShot ? "lowRight" : "right");
       else setGkPose("jump");
 
       sfxKickImpact(pwr); updatePowerUI(); updateAimLine();
@@ -934,9 +941,10 @@
               const nextMap = jumpingNow ? wallFrames[i].jump : wallFrames[i].idle;
               if (sp.material.map !== nextMap) { sp.material.map = nextMap; sp.material.needsUpdate = true; }
             });
-            if (!state.wallChecked && ball.position.z <= wallZ + 0.35) {
+            if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
               state.wallChecked = true;
-              if (Math.abs(ball.position.x - wallX) < wallCount * 0.44 + 0.35 && ball.position.y < wallJumpY + 1.8) {
+              const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.32;
+              if (Math.abs(ball.position.x - wallX) < halfWallWidth && ball.position.y < wallJumpY + 1.55) {
                 finishKick("BARREIRA!", "miss", false, "Bateu na barreira!");
               }
             }
