@@ -90,6 +90,7 @@
       overflow: hidden;
       border: 2px solid #000;
     }
+    .screen.playing { cursor: none; }
 
     #gameCanvas { width: 100%; height: 100%; display: block; }
 
@@ -207,10 +208,10 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.6</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.7</span></div>
       </div>
 
-      <div class="screen">
+      <div class="screen" id="gameScreen">
         <canvas id="gameCanvas"></canvas>
 
         <div class="hud-top">
@@ -230,10 +231,10 @@
           <div class="hud-chip">CURVA: <span id="hudCurve">RETO</span></div>
         </div>
 
-        <div class="banner" id="banner"><span id="bannerText">GOOOOL!!!</span></div>
+        <div class="banner" id="banner"><span id="bannerText">GOOOLLL!!!</span></div>
 
         <div class="overlay-panel" id="modeMenu">
-          <div class="mode-menu-title">MESTRE DA BOLA </div>
+          <div class="mode-menu-title">MESTRE DA BOLA 3D</div>
           <div class="mode-menu-sub">ESCOLHA O MODO DE JOGO</div>
           <button type="button" data-mode="1" class="menu-mode-btn penalty">PÊNALTI</button>
           <button type="button" data-mode="0" class="menu-mode-btn freekick">FALTA</button>
@@ -282,28 +283,23 @@
     </div>
 
     <div class="hint">
-      RDOM • Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.6</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.7</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.6";
+    const GAME_VERSION = "1.0.7";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.6",
+        v: "1.0.7",
         date: BUILD_DATE,
-        notes: "Hitboxes calibradas para barreira e goleiro e reação lateral mais justa (gkPhysics.vx = 1.75) para evitar bloqueios excessivos."
+        notes: "Banner GOOOLLL!!!, alerta de risco de barreira na seta, curva mais fiel à mira, equilíbrio do guarda-redes em faltas, cursor oculto e voz em pt-PT."
       },
       {
-        v: "1.0.5",
+        v: "1.0.6",
         date: "2026-12-20",
-        notes: "Mergulhos baixos do goleiro (esquerda e direita), barreira afastada para 7.0m com salto 3.8 e hitbox fiel aos 4 jogadores."
-      },
-      {
-        v: "1.0.4",
-        date: "2026-12-20",
-        notes: "Gol com profundidade 3D completa (redes laterais, teto e sombra interna) e tamanho de gol/goleiro proporcional ao batedor."
+        notes: "Hitboxes calibradas para barreira e goleiro e reação lateral mais justa."
       }
     ];
 
@@ -346,7 +342,7 @@
         if (!("speechSynthesis" in window)) return;
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(text);
-        u.lang = "pt-BR"; u.pitch = pitch; u.rate = rate;
+        u.lang = "pt-PT"; u.pitch = pitch; u.rate = rate;
         window.speechSynthesis.speak(u);
       } catch (e) {}
     }
@@ -373,6 +369,11 @@
     };
 
     let menuOpen = true, changelogOpen = false, bannerTimeout = null;
+    const gameScreen = document.getElementById("gameScreen");
+
+    function syncScreenCursor() {
+      gameScreen.classList.toggle("playing", !menuOpen && !changelogOpen);
+    }
 
     const canvas = document.getElementById("gameCanvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -382,6 +383,7 @@
       e.preventDefault();
       state.charging = false;
       state.phase = "MENU";
+      syncScreenCursor();
     });
 
     const scene = new THREE.Scene();
@@ -663,14 +665,10 @@
     const ballVel = new THREE.Vector3();
 
     const aimGroup = new THREE.Group();
-    const aimCurveLine = new THREE.Line(
-      new THREE.BufferGeometry(),
-      new THREE.LineBasicMaterial({ color: 0xfacc15 })
-    );
-    const aimArrowHead = new THREE.Mesh(
-      new THREE.ConeGeometry(0.24, 0.62, 12),
-      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-    );
+    const aimCurveMat = new THREE.LineBasicMaterial({ color: 0xfacc15 });
+    const aimHeadMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const aimCurveLine = new THREE.Line(new THREE.BufferGeometry(), aimCurveMat);
+    const aimArrowHead = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.62, 12), aimHeadMat);
     aimGroup.add(aimCurveLine);
     aimGroup.add(aimArrowHead);
     scene.add(aimGroup);
@@ -679,7 +677,7 @@
     let wallJumpY = 0, wallJumpVy = 0, wallActive = false, wallCount = 0, wallX = 0, wallZ = 9;
 
     function updatePowerUI() {
-      const pct = Math.round(state.power * 100);
+      const pct = state.phase === "RESULT" ? 0 : Math.round(state.power * 100);
       document.getElementById("powerPct").textContent = `${pct}%`;
       document.getElementById("powerFill").style.width = `${pct}%`;
       document.getElementById("powerStatus").textContent = state.charging ? "SOLTE!" : "FORÇA";
@@ -716,6 +714,14 @@
       const tangent = curve.getTangent(1).normalize();
       aimArrowHead.position.copy(tip);
       aimArrowHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tangent);
+
+      // Alerta visual de risco de barreira (RASTEIRA / POR BAIXO / MEIA com mira no centro)
+      const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.32;
+      const nearWallX = Math.abs(state.aimX - wallX) < halfWallWidth + 0.4;
+      const lowHeightRisk = state.heightIdx <= 2;
+      const warnColor = (wallActive && nearWallX && lowHeightRisk) ? 0xf97316 : 0xfacc15;
+      aimCurveMat.color.setHex(warnColor);
+      aimHeadMat.color.setHex(warnColor);
     }
 
     function updateHUD() {
@@ -774,6 +780,7 @@
       camera.position.set(state.ballXStart * 0.25, 3.65, state.ballZStart + 7.2);
       camera.lookAt(0, 1.45, -0.5);
       if (!menuOpen && !changelogOpen && !isPenaltySpot) sfxWhistle();
+      syncScreenCursor();
       updateHUD(); updatePowerUI(); updateAimLine();
     }
 
@@ -782,6 +789,7 @@
       document.getElementById("changelogModal").style.display = "none";
       menuOpen = true; state.charging = false; state.phase = "MENU";
       document.getElementById("modeMenu").style.display = "flex";
+      syncScreenCursor();
       updatePowerUI(); updateAimLine();
     }
 
@@ -793,6 +801,7 @@
         (item) => `<div style="margin-bottom:6px;"><b>v${item.v}</b> (${item.date})<br>${item.notes}</div>`
       ).join("");
       document.getElementById("changelogModal").style.display = "flex";
+      syncScreenCursor();
       updateAimLine();
     }
 
@@ -821,12 +830,13 @@
       const speedZ = 11 + pwr * 25;
       const tEst = state.ballZStart / speedZ;
 
-      ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.38, h.isLow ? 0 : h.vy * (0.75 + pwr * 0.55), -speedZ);
+      // Compensação mais suave para a bola respeitar melhor a seta em faltas
+      ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.22, h.isLow ? 0 : h.vy * (0.78 + pwr * 0.55), -speedZ);
       if (wallActive) wallJumpVy = 3.8;
 
-      const targetX = Math.max(-3.6, Math.min(3.6, state.aimX * 0.78 + (Math.random() - 0.5) * 1.1));
+      const targetX = Math.max(-3.6, Math.min(3.6, state.aimX * 0.82 + (Math.random() - 0.5) * 0.9));
       const isLowShot = h.isLow || state.heightIdx === 1;
-      gkPhysics.vx = (targetX - gkPhysics.x) * 1.75;
+      gkPhysics.vx = (targetX - gkPhysics.x) * 1.95;
       gkPhysics.vy = isLowShot ? 0.8 : 4.5;
       gkPhysics.jumping = true;
 
@@ -838,16 +848,16 @@
     }
 
     function finishKick(text, cls, isGoal, speechText) {
-      state.phase = "RESULT"; state.resultTimer = 1.8;
+      state.phase = "RESULT"; state.resultTimer = 1.8; state.power = 0;
       if (isGoal) {
         state.goals++;
         kicker.material.map = kickerFrames.celebrate;
         kicker.material.needsUpdate = true;
-        narrate(speechText || "Gol!", 1.2, 1.05);
+        narrate(speechText || "Golo!", 1.2, 1.05);
       } else {
-        narrate(speechText || "Pra fora!", 0.95, 1.1);
+        narrate(speechText || "Para fora!", 0.95, 1.1);
       }
-      updateHUD();
+      updateHUD(); updatePowerUI();
       showBanner(text, cls);
     }
 
@@ -927,7 +937,7 @@
         if (!menuOpen && !changelogOpen && state.phase === "FLIGHT") {
           state.flightTime += dt;
           const h = HEIGHTS[state.heightIdx];
-          if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * dt;
+          if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * 0.65 * dt;
           if (!h.isLow) ballVel.y -= 9.8 * dt;
           ball.position.addScaledVector(ballVel, dt);
           if (ball.position.y < 0.18) { ball.position.y = 0.18; ballVel.y *= -0.35; ballVel.z *= 0.82; }
@@ -957,24 +967,24 @@
             gk.position.set(gkPhysics.x, 1.5 + gkPhysics.y, 0.45);
           }
 
-          if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.25) {
-            const hitX = Math.abs(ball.position.x - gkPhysics.x) < 0.85;
-            const hitY = Math.abs(ball.position.y - (gkPhysics.y + 1.15)) < 0.85;
+          if (state.phase === "FLIGHT" && ball.position.z <= 0.5 && ball.position.z >= -0.3) {
+            const hitX = Math.abs(ball.position.x - gkPhysics.x) < 0.96;
+            const hitY = Math.abs(ball.position.y - (gkPhysics.y + 1.15)) < 1.02;
             if (hitX && hitY) {
-              finishKick("DEFENDEU!", "save", false, "Goleiro defendeu!");
+              finishKick("DEFENDEU!", "save", false, "O guarda-redes defendeu!");
             }
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0) {
             const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.14;
             const inY = ball.position.y < GOAL_H - 0.14;
-            if (inX && inY) finishKick("GOL !!!", "goal", true, "Gol!");
-            else finishKick("PARA FORA!", "miss", false, "Pra fora!");
+            if (inX && inY) finishKick("GOOOLLL!!!", "goal", true, "Golo!");
+            else finishKick("PARA FORA!", "miss", false, "Para fora!");
           }
 
           const stoppedShort = ball.position.z > 0.6 && state.flightTime > 0.9 && Math.abs(ballVel.z) < 0.8 && ball.position.y <= 0.22;
           if (state.phase === "FLIGHT" && (stoppedShort || state.flightTime > 3.6)) {
-            finishKick("CHUTE FRACO !!!", "low", false, "Chute fraco!");
+            finishKick("CHUTE FRACO !!!", "low", false, "Remate fraco!");
           }
         }
 
@@ -986,6 +996,7 @@
         renderer.render(scene, camera);
       } catch (e) {
         state.phase = "MENU";
+        syncScreenCursor();
       }
     }
     animate();
