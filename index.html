@@ -207,7 +207,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.5</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.6</span></div>
       </div>
 
       <div class="screen">
@@ -230,10 +230,10 @@
           <div class="hud-chip">CURVA: <span id="hudCurve">RETO</span></div>
         </div>
 
-        <div class="banner" id="banner"><span id="bannerText">GOL !!!</span></div>
+        <div class="banner" id="banner"><span id="bannerText">GOOOOL!!!</span></div>
 
         <div class="overlay-panel" id="modeMenu">
-          <div class="mode-menu-title">MESTRE DA BOLA 3D</div>
+          <div class="mode-menu-title">MESTRE DA BOLA </div>
           <div class="mode-menu-sub">ESCOLHA O MODO DE JOGO</div>
           <button type="button" data-mode="1" class="menu-mode-btn penalty">PÊNALTI</button>
           <button type="button" data-mode="0" class="menu-mode-btn freekick">FALTA</button>
@@ -282,28 +282,28 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.5</span>
+      RDOM • Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.6</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.5";
+    const GAME_VERSION = "1.0.6";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.5",
+        v: "1.0.6",
         date: BUILD_DATE,
+        notes: "Hitboxes calibradas para barreira e goleiro e reação lateral mais justa (gkPhysics.vx = 1.75) para evitar bloqueios excessivos."
+      },
+      {
+        v: "1.0.5",
+        date: "2026-12-20",
         notes: "Mergulhos baixos do goleiro (esquerda e direita), barreira afastada para 7.0m com salto 3.8 e hitbox fiel aos 4 jogadores."
       },
       {
         v: "1.0.4",
         date: "2026-12-20",
         notes: "Gol com profundidade 3D completa (redes laterais, teto e sombra interna) e tamanho de gol/goleiro proporcional ao batedor."
-      },
-      {
-        v: "1.0.3",
-        date: "2026-12-20",
-        notes: "Seta curva de mira em 3D, narração específica para defesa e barreira, e barreira mais próxima e compacta."
       }
     ];
 
@@ -826,7 +826,7 @@
 
       const targetX = Math.max(-3.6, Math.min(3.6, state.aimX * 0.78 + (Math.random() - 0.5) * 1.1));
       const isLowShot = h.isLow || state.heightIdx === 1;
-      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2;
+      gkPhysics.vx = (targetX - gkPhysics.x) * 1.75;
       gkPhysics.vy = isLowShot ? 0.8 : 4.5;
       gkPhysics.jumping = true;
 
@@ -941,10 +941,10 @@
               const nextMap = jumpingNow ? wallFrames[i].jump : wallFrames[i].idle;
               if (sp.material.map !== nextMap) { sp.material.map = nextMap; sp.material.needsUpdate = true; }
             });
-            if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
+            if (!state.wallChecked && ball.position.z <= wallZ + 0.15) {
               state.wallChecked = true;
-              const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.32;
-              if (Math.abs(ball.position.x - wallX) < halfWallWidth && ball.position.y < wallJumpY + 1.55) {
+              const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.12;
+              if (Math.abs(ball.position.x - wallX) < halfWallWidth && ball.position.y < wallJumpY + 1.25) {
                 finishKick("BARREIRA!", "miss", false, "Bateu na barreira!");
               }
             }
@@ -957,8 +957,10 @@
             gk.position.set(gkPhysics.x, 1.5 + gkPhysics.y, 0.45);
           }
 
-          if (state.phase === "FLIGHT" && ball.position.z <= 0.7 && ball.position.z >= -0.4) {
-            if (Math.abs(ball.position.x - gkPhysics.x) < 1.4 && Math.abs(ball.position.y - (gkPhysics.y + 1.25)) < 1.4) {
+          if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.25) {
+            const hitX = Math.abs(ball.position.x - gkPhysics.x) < 0.85;
+            const hitY = Math.abs(ball.position.y - (gkPhysics.y + 1.15)) < 0.85;
+            if (hitX && hitY) {
               finishKick("DEFENDEU!", "save", false, "Goleiro defendeu!");
             }
           }
