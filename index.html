@@ -139,7 +139,6 @@
     .banner.save { color: #60a5fa; border-color: #60a5fa; }
     .banner.miss { color: #f87171; border-color: #f87171; }
     .banner.low  { color: #facc15; border-color: #facc15; }
-    .banner.storm { color: #38bdf8; border-color: #38bdf8; font-size: 14px; }
 
     .overlay-panel {
       position: absolute; inset: 0; z-index: 12;
@@ -157,13 +156,6 @@
     }
     .menu-mode-btn.penalty { border: 2px solid #ffcc00; }
     .menu-mode-btn.freekick { border: 2px solid #4ade80; }
-    .menu-mode-btn.campaign { border: 2px solid #38bdf8; }
-
-    .end-box {
-      background: rgba(15, 23, 42, 0.95); border: 2px solid var(--accent);
-      border-radius: 8px; padding: 12px 14px; max-width: 270px;
-      display: flex; flex-direction: column; gap: 6px; font-size: 10.5px;
-    }
 
     .brand-bar { position: relative; display: flex; justify-content: flex-end; align-items: center; padding: 0 6px; min-height: 20px; }
     .brand-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-weight: 900; letter-spacing: 1.5px; color: rgba(255,255,255,0.78); }
@@ -208,9 +200,7 @@
 
         <div class="hud-top">
           <div class="hud-chip" id="hudMode">FALTA</div>
-          <div class="hud-chip" id="hudStage" style="display:none;">NV 1 · 0/6</div>
           <div class="hud-chip">GOLOS: <span id="hudGoals">0</span>/<span id="hudShots">0</span></div>
-          <div class="hud-chip">REC: <span id="hudRecord">N1</span></div>
         </div>
 
         <div class="hud-bottom">
@@ -232,16 +222,6 @@
           <div class="mode-menu-sub">ESCOLHA O MODO DE JOGO</div>
           <button type="button" data-mode="1" class="menu-mode-btn penalty">PÊNALTI</button>
           <button type="button" data-mode="0" class="menu-mode-btn freekick">FALTA</button>
-          <button type="button" data-mode="2" class="menu-mode-btn campaign">CAMPANHA (NV 1–5)</button>
-        </div>
-
-        <div class="overlay-panel" id="endOverlay" style="display:none;">
-          <div class="end-box">
-            <div class="mode-menu-title" id="endTitle">CAMPANHA CONCLUÍDA!</div>
-            <div id="endStats"></div>
-            <button type="button" id="btnEndRestart" class="menu-mode-btn campaign" style="width:100%;">JOGAR NOVAMENTE</button>
-            <button type="button" id="btnEndMenu" class="menu-mode-btn penalty" style="width:100%;">MENU</button>
-          </div>
         </div>
       </div>
     </div>
@@ -282,16 +262,7 @@
   </div>
 
   <script>
-    const RECORD_KEY = "rdom_mestre_bola_record_v1";
     let audioCtx = null, soundMuted = false;
-
-    function safeGetRecord() {
-      try { return Math.max(1, Number(localStorage.getItem(RECORD_KEY) || "1")); }
-      catch (e) { return 1; }
-    }
-    function safeSetRecord(val) {
-      try { localStorage.setItem(RECORD_KEY, String(val)); } catch (e) {}
-    }
 
     function getAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -332,10 +303,7 @@
       } catch (e) {}
     }
 
-    const MODES = ["FALTA", "PÊNALTI", "CAMPANHA"];
-    const CAMPAIGN_GOAL_TARGET = 6;
-    const CAMPAIGN_PENALTY_TARGET = 3;
-    const LEVEL_TINTS = [0xffffff, 0x93c5fd, 0xf9a8d4, 0xc4b5fd, 0xfca5a5];
+    const MODES = ["FALTA", "PÊNALTI"];
 
     const HEIGHTS = [
       { key: "POR BAIXO", vy: 0.0, isLow: true },
@@ -353,33 +321,10 @@
       modeIdx: 0, heightIdx: 2, curveIdx: 1, aimX: 0,
       goals: 0, shots: 0, charging: false, power: 0, powerDir: 1,
       phase: "MENU", flightTime: 0, resultTimer: 0,
-      ballZStart: 18, ballXStart: 0, scoredLow: false, goalPending: false, wallChecked: false,
-      campaign: {
-        level: 1, stage: "FREEKICK", levelGoals: 0, penaltyGoals: 0, penaltySetsCleared: 0,
-        bestRecord: safeGetRecord()
-      }
+      ballZStart: 18, ballXStart: 0, wallChecked: false
     };
 
-    let menuOpen = true, endOpen = false, bannerTimeout = null;
-
-    function getCampaignGkSpeedMultiplier() {
-      let mult = 1.0;
-      if (state.campaign.level >= 5) mult *= 1.05;
-      mult *= Math.pow(1.02, state.campaign.penaltySetsCleared);
-      return mult;
-    }
-
-    function saveCampaignRecord() {
-      const val = state.campaign.stage === "DONE" ? 6 : state.campaign.level;
-      if (val > state.campaign.bestRecord) {
-        state.campaign.bestRecord = val;
-        safeSetRecord(val);
-      }
-    }
-
-    function formatRecord() {
-      return state.campaign.bestRecord >= 6 ? "FIM" : `N${state.campaign.bestRecord}`;
-    }
+    let menuOpen = true, bannerTimeout = null;
 
     const canvas = document.getElementById("gameCanvas");
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -393,7 +338,7 @@
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xd94e34);
-    scene.fog = new THREE.Fog(0x8a3333, 55, 130);
+    scene.fog = new THREE.Fog(0x7c2d12, 55, 130);
     const camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 180);
 
     scene.add(new THREE.AmbientLight(0xffddbc, 0.9));
@@ -428,12 +373,6 @@
       fallbackStand.visible = false;
     });
 
-    function applyLevelBackdrop(level) {
-      const idx = Math.max(0, Math.min(4, level - 1));
-      standBackdropMat.color.setHex(LEVEL_TINTS[idx]);
-      scene.fog.color.setHex(idx === 4 ? 0x450a0a : 0x7c2d12);
-    }
-
     const field = new THREE.Mesh(new THREE.PlaneGeometry(56, 72), new THREE.MeshLambertMaterial({ color: 0x1f6e31 }));
     field.rotation.x = -Math.PI / 2; field.position.z = 14;
     scene.add(field);
@@ -448,7 +387,6 @@
 
     const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 12, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc, wireframe: true, transparent: true, opacity: 0.5, side: THREE.DoubleSide }));
     netBack.position.set(0, GOAL_H / 2, -GOAL_DEPTH); scene.add(netBack);
-    let netShake = 0;
 
     function createCharacterTexture(jersey, number, opts = {}) {
       const c = document.createElement("canvas");
@@ -460,21 +398,17 @@
 
       g.strokeStyle = "#0f172a"; g.lineWidth = 5;
 
-      // Pernas e chuteiras
       g.fillStyle = "#f1c27d";
       g.fillRect(68, 152, 18, 44); g.fillRect(106, 152, 18, 44);
       g.fillStyle = "#111827";
       g.fillRect(62, 192, 30, 18); g.fillRect(100, 192, 30, 18);
 
-      // Calções
       g.fillStyle = opts.shorts || "#0f172a";
       g.fillRect(58, 126, 76, 32);
 
-      // Camisola
       g.fillStyle = jersey;
       g.fillRect(52, 76, 88, 54); g.strokeRect(52, 76, 88, 54);
 
-      // Braços e luvas do GK
       g.fillStyle = opts.gk ? jersey : "#f1c27d";
       g.fillRect(24, 84, 26, 42); g.fillRect(142, 84, 26, 42);
       if (opts.gk) {
@@ -482,12 +416,10 @@
         g.fillRect(16, 118, 32, 22); g.fillRect(144, 118, 32, 22);
       }
 
-      // Número
       g.fillStyle = "#ffffff";
       g.font = "bold 28px monospace"; g.textAlign = "center";
       g.fillText(number, 96, 113);
 
-      // Cabeça e cabelo
       g.fillStyle = "#f1c27d";
       g.beginPath(); g.arc(96, 48, 29, 0, Math.PI * 2); g.fill(); g.stroke();
       g.fillStyle = opts.hair || "#1e293b";
@@ -509,7 +441,7 @@
     gk.scale.set(1.85, 2.2, 1); scene.add(gk);
 
     const wallGroup = new THREE.Group();
-    const wallPlayers = [1, 2, 3, 4].map((n) => {
+    const wallPlayers = [1, 2, 3].map((n) => {
       const sp = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: createCharacterTexture("#db2777", String(n), { shorts: "#0f172a", hair: "#1f2937" }), transparent: true })
       );
@@ -532,13 +464,6 @@
     const gkPhysics = { x: 0, y: 0, vx: 0, vy: 0, jumping: false };
     let wallJumpY = 0, wallJumpVy = 0, wallActive = false, wallCount = 0, wallX = 0, wallZ = 9;
 
-    function getWallCount() {
-      const mode = MODES[state.modeIdx];
-      if (mode === "PÊNALTI") return 0;
-      if (mode === "CAMPANHA") return state.campaign.stage === "PENALTY" ? 0 : Math.min(4, state.campaign.level);
-      return 3;
-    }
-
     function updatePowerUI() {
       const pct = Math.round(state.power * 100);
       document.getElementById("powerPct").textContent = `${pct}%`;
@@ -548,7 +473,7 @@
     }
 
     function updateAimLine() {
-      const show = !menuOpen && !endOpen && state.phase === "AIM";
+      const show = !menuOpen && state.phase === "AIM";
       aimLine.visible = show;
       if (!show) return;
       const h = HEIGHTS[state.heightIdx];
@@ -562,23 +487,11 @@
     }
 
     function updateHUD() {
-      const mode = MODES[state.modeIdx];
-      document.getElementById("hudMode").textContent = mode;
+      document.getElementById("hudMode").textContent = MODES[state.modeIdx];
       document.getElementById("hudGoals").textContent = state.goals;
       document.getElementById("hudShots").textContent = state.shots;
       document.getElementById("hudHeight").textContent = HEIGHTS[state.heightIdx].key;
       document.getElementById("hudCurve").textContent = CURVES[state.curveIdx].key;
-      document.getElementById("hudRecord").textContent = formatRecord();
-
-      const stageEl = document.getElementById("hudStage");
-      if (mode === "CAMPANHA") {
-        stageEl.style.display = "inline-block";
-        stageEl.textContent = state.campaign.stage === "PENALTY"
-          ? `PÊNALTIS ${state.campaign.penaltyGoals}/${CAMPAIGN_PENALTY_TARGET}`
-          : `NV ${state.campaign.level} · ${state.campaign.levelGoals}/${CAMPAIGN_GOAL_TARGET}`;
-      } else {
-        stageEl.style.display = "none";
-      }
     }
 
     function showBanner(text, cls) {
@@ -591,19 +504,16 @@
 
     function setupKick() {
       const mode = MODES[state.modeIdx];
-      state.phase = (menuOpen || endOpen) ? "MENU" : "AIM";
+      state.phase = menuOpen ? "MENU" : "AIM";
       state.charging = false; state.power = 0; state.powerDir = 1;
-      state.flightTime = 0; state.scoredLow = false; state.goalPending = false; state.wallChecked = false;
+      state.flightTime = 0; state.wallChecked = false;
       state.aimX = 0;
-      netShake = 0; netBack.position.z = -GOAL_DEPTH;
 
-      applyLevelBackdrop(mode === "CAMPANHA" ? state.campaign.level : 1);
-
-      const isPenaltySpot = mode === "PÊNALTI" || (mode === "CAMPANHA" && state.campaign.stage === "PENALTY");
-      wallCount = getWallCount();
+      const isPenaltySpot = mode === "PÊNALTI";
+      wallCount = isPenaltySpot ? 0 : 3;
       wallActive = wallCount > 0;
 
-      state.ballZStart = isPenaltySpot ? 11.0 : (18.5 - (mode === "CAMPANHA" ? (state.campaign.level - 1) * 0.9 : 0));
+      state.ballZStart = isPenaltySpot ? 11.0 : 18.5;
       state.ballXStart = isPenaltySpot ? 0 : ((Math.random() < 0.5 ? -1 : 1) * 1.4);
 
       ball.position.set(state.ballXStart, 0.18, state.ballZStart);
@@ -626,27 +536,20 @@
 
       camera.position.set(state.ballXStart * 0.3, 3.3, state.ballZStart + 7.4);
       camera.lookAt(0, 1.3, 0.4);
-      if (!menuOpen && !endOpen && !isPenaltySpot) sfxWhistle();
+      if (!menuOpen && !isPenaltySpot) sfxWhistle();
       updateHUD(); updatePowerUI(); updateAimLine();
     }
 
     function openModeMenu() {
-      menuOpen = true; endOpen = false; state.charging = false; state.phase = "MENU";
-      document.getElementById("endOverlay").style.display = "none";
+      menuOpen = true; state.charging = false; state.phase = "MENU";
       document.getElementById("modeMenu").style.display = "flex";
       updatePowerUI(); updateAimLine();
     }
 
-    function resetCampaign() {
-      state.campaign.level = 1; state.campaign.stage = "FREEKICK";
-      state.campaign.levelGoals = 0; state.campaign.penaltyGoals = 0; state.campaign.penaltySetsCleared = 0;
-    }
-
     function selectMode(idx) {
-      state.modeIdx = idx; state.goals = 0; state.shots = 0; resetCampaign();
-      menuOpen = false; endOpen = false;
+      state.modeIdx = idx; state.goals = 0; state.shots = 0;
+      menuOpen = false;
       document.getElementById("modeMenu").style.display = "none";
-      document.getElementById("endOverlay").style.display = "none";
       sfxWhistle(); setupKick();
     }
 
@@ -654,19 +557,8 @@
       btn.addEventListener("click", () => selectMode(Number(btn.dataset.mode)));
     });
 
-    function showCampaignEnd() {
-      endOpen = true; state.phase = "RESULT"; saveCampaignRecord(); updateHUD();
-      const boost = Math.round((getCampaignGkSpeedMultiplier() - 1) * 100);
-      document.getElementById("endStats").innerHTML =
-        `Gols: <b>${state.goals}/${state.shots}</b><br>Séries de pênaltis: <b>${state.campaign.penaltySetsCleared}</b><br>GK final: <b>+${boost}%</b>`;
-      document.getElementById("endOverlay").style.display = "flex";
-    }
-
-    document.getElementById("btnEndRestart").addEventListener("click", () => selectMode(2));
-    document.getElementById("btnEndMenu").addEventListener("click", openModeMenu);
-
     function launchBall() {
-      if (menuOpen || endOpen || state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       state.phase = "FLIGHT"; state.flightTime = 0; state.wallChecked = false; state.shots++; updateHUD();
 
       const h = HEIGHTS[state.heightIdx];
@@ -678,46 +570,12 @@
       ballVel.set((state.aimX - state.ballXStart) / tEst - curve * 0.38, h.isLow ? 0 : h.vy * (0.75 + pwr * 0.55), -speedZ);
       if (wallActive) wallJumpVy = 5.2;
 
-      const gkSpeed = MODES[state.modeIdx] === "CAMPANHA" ? getCampaignGkSpeedMultiplier() : 1.0;
       const targetX = Math.max(-3.0, Math.min(3.0, state.aimX * 0.78 + (Math.random() - 0.5) * 1.0));
-      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2 * gkSpeed;
-      gkPhysics.vy = (h.isLow ? 1.6 : 4.2) * gkSpeed;
+      gkPhysics.vx = (targetX - gkPhysics.x) * 2.2;
+      gkPhysics.vy = h.isLow ? 1.6 : 4.2;
       gkPhysics.jumping = true;
 
       sfxKickImpact(pwr); updatePowerUI(); updateAimLine();
-    }
-
-    function applyCampaignOutcome(isGoal) {
-      if (MODES[state.modeIdx] !== "CAMPANHA" || state.campaign.stage === "DONE") return;
-      if (state.campaign.stage === "FREEKICK") {
-        if (isGoal) {
-          state.campaign.levelGoals++; saveCampaignRecord();
-          if (state.campaign.levelGoals >= CAMPAIGN_GOAL_TARGET) {
-            state.campaign.stage = "PENALTY"; state.campaign.penaltyGoals = 0;
-            showBanner(`NV ${state.campaign.level} FECHADO! 3 PÊNALTIS!`, "storm");
-          }
-        } else {
-          state.campaign.levelGoals = 0;
-          showBanner("ZEROU A META DO NÍVEL!", "miss");
-        }
-      } else {
-        if (isGoal) {
-          state.campaign.penaltyGoals++;
-          if (state.campaign.penaltyGoals >= CAMPAIGN_PENALTY_TARGET) {
-            state.campaign.penaltySetsCleared++;
-            if (state.campaign.level < 5) {
-              state.campaign.level++; state.campaign.stage = "FREEKICK"; state.campaign.levelGoals = 0;
-              saveCampaignRecord();
-              showBanner(`AVANÇOU! NÍVEL ${state.campaign.level}`, "goal");
-            } else {
-              state.campaign.stage = "DONE"; saveCampaignRecord(); showCampaignEnd();
-            }
-          }
-        } else {
-          resetCampaign();
-          showBanner("ERROU O PÊNALTI! VOLTA AO NÍVEL 1", "miss");
-        }
-      }
     }
 
     function finishKick(text, cls, isGoal) {
@@ -725,9 +583,8 @@
       if (isGoal) { state.goals++; narrate("Gol!", 1.2, 1.05); }
       else if (text.includes("FRACO")) narrate("Chute fraco!", 0.92, 1.1);
       else narrate("Pra fora!", 0.95, 1.1);
-      applyCampaignOutcome(isGoal);
       updateHUD();
-      if (!endOpen) showBanner(text, cls);
+      showBanner(text, cls);
     }
 
     let holdLeft = false, holdRight = false;
@@ -739,14 +596,14 @@
     bindHold(document.getElementById("btnLeft"), (v) => holdLeft = v);
     bindHold(document.getElementById("btnRight"), (v) => holdRight = v);
 
-    document.getElementById("btnUp").addEventListener("click", () => { if (!menuOpen && !endOpen && state.phase === "AIM") { state.heightIdx = Math.min(3, state.heightIdx + 1); updateHUD(); updateAimLine(); } });
-    document.getElementById("btnDown").addEventListener("click", () => { if (!menuOpen && !endOpen && state.phase === "AIM") { state.heightIdx = Math.max(0, state.heightIdx - 1); updateHUD(); updateAimLine(); } });
-    document.getElementById("btnB").addEventListener("click", () => { if (!menuOpen && !endOpen && state.phase === "AIM") { state.curveIdx = (state.curveIdx + 1) % 3; updateHUD(); updateAimLine(); } });
+    document.getElementById("btnUp").addEventListener("click", () => { if (!menuOpen && state.phase === "AIM") { state.heightIdx = Math.min(3, state.heightIdx + 1); updateHUD(); updateAimLine(); } });
+    document.getElementById("btnDown").addEventListener("click", () => { if (!menuOpen && state.phase === "AIM") { state.heightIdx = Math.max(0, state.heightIdx - 1); updateHUD(); updateAimLine(); } });
+    document.getElementById("btnB").addEventListener("click", () => { if (!menuOpen && state.phase === "AIM") { state.curveIdx = (state.curveIdx + 1) % 3; updateHUD(); updateAimLine(); } });
 
     const btnA = document.getElementById("btnA");
     btnA.addEventListener("pointerdown", (e) => {
       e.preventDefault();
-      if (menuOpen || endOpen || state.phase !== "AIM") return;
+      if (menuOpen || state.phase !== "AIM") return;
       btnA.classList.add("active"); state.charging = true; state.power = 0.08; state.powerDir = 1; updatePowerUI();
     });
     function releaseCharge() {
@@ -764,8 +621,7 @@
       document.getElementById("labelMute").textContent = soundMuted ? "VOZ: OFF" : "VOZ: ON";
     });
     document.getElementById("btnReset").addEventListener("click", () => {
-      if (MODES[state.modeIdx] === "CAMPANHA") selectMode(2);
-      else { state.goals = 0; state.shots = 0; setupKick(); }
+      state.goals = 0; state.shots = 0; setupKick();
     });
 
     window.addEventListener("keydown", (e) => {
@@ -774,7 +630,7 @@
       if (e.code === "ArrowUp" || e.code === "KeyW") document.getElementById("btnUp").click();
       if (e.code === "ArrowDown" || e.code === "KeyS") document.getElementById("btnDown").click();
       if (e.code === "KeyB" || e.code === "KeyC") document.getElementById("btnB").click();
-      if (e.code === "Space" && !e.repeat && !menuOpen && !endOpen && state.phase === "AIM") {
+      if (e.code === "Space" && !e.repeat && !menuOpen && state.phase === "AIM") {
         e.preventDefault(); state.charging = true; state.power = 0.08; state.powerDir = 1; updatePowerUI();
       }
       if (e.code === "Escape" && !menuOpen) openModeMenu();
@@ -792,7 +648,7 @@
       requestAnimationFrame(animate);
       try {
         const dt = Math.min(clock.getDelta(), 0.05);
-        if (!menuOpen && !endOpen && state.phase === "AIM") {
+        if (!menuOpen && state.phase === "AIM") {
           if (holdLeft) state.aimX = Math.max(-4.2, state.aimX - dt * 4.4);
           if (holdRight) state.aimX = Math.min(4.2, state.aimX + dt * 4.4);
           if (state.charging) {
@@ -804,7 +660,7 @@
           updateAimLine();
         }
 
-        if (!menuOpen && !endOpen && state.phase === "FLIGHT") {
+        if (!menuOpen && state.phase === "FLIGHT") {
           state.flightTime += dt;
           const h = HEIGHTS[state.heightIdx];
           if (ball.position.z > 0.4) ballVel.x += CURVES[state.curveIdx].spin * dt;
@@ -850,7 +706,7 @@
           }
         }
 
-        if (!menuOpen && !endOpen && state.phase === "RESULT") {
+        if (!menuOpen && state.phase === "RESULT") {
           state.resultTimer -= dt;
           if (state.resultTimer <= 0) setupKick();
         }
