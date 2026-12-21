@@ -209,7 +209,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.1.1</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.2.0</span></div>
       </div>
 
       <div class="screen" id="gameScreen">
@@ -287,24 +287,24 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.1.1</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.2.0</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.1.1";
+    const GAME_VERSION = "1.2.0";
     const BUILD_DATE = "2026-12-21";
     const SAVE_KEY = "mestre_bola_campaign_v1";
     const CHANGELOG = [
       {
-        v: "1.1.1",
+        v: "1.2.0",
         date: BUILD_DATE,
-        notes: "4 bolas integradas na pasta bola/ (bola1.png a bola4.png): alternadas ao escolher PÊNALTI ou FALTA, e progressivas no modo CAMPANHA (bola4 nos níveis 4 e 5)."
+        notes: "Modo neve removido; chuva mantém campo verde diurno; efeito de bola estufando a rede no gol; torcida 3D + áudio comemorando no gol e vaiando no erro."
       },
       {
-        v: "1.1.0",
+        v: "1.1.1",
         date: "2026-12-21",
-        notes: "Modo CAMPANHA (5 níveis, meta 6 gols, erro zera meta, série de 3 pênaltis entre níveis, barreira 1-4, velocidade do goleiro +5% nv5 e +2% por série) com save local."
+        notes: "4 bolas integradas na pasta bola/ (bola1.png a bola4.png): alternadas em PÊNALTI/FALTA e progressivas na CAMPANHA."
       }
     ];
 
@@ -341,6 +341,45 @@
       } catch (e) {}
     }
 
+    function sfxNetHit() {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        const bufferSize = Math.floor(ctx.sampleRate * 0.22);
+        const buf = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "bandpass"; filter.frequency.setValueAtTime(980, now); filter.Q.setValueAtTime(1.4, now);
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.24, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        src.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        src.start(now);
+      } catch (e) {}
+    }
+
+    function sfxBooCrowd() {
+      if (soundMuted) return;
+      try {
+        const ctx = getAudio(), now = ctx.currentTime;
+        [165, 205, 245].forEach((freq, idx) => {
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.linearRampToValueAtTime(freq * 0.84, now + 0.65);
+          const filter = ctx.createBiquadFilter();
+          filter.type = "lowpass"; filter.frequency.setValueAtTime(520, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.045 - idx * 0.008, now + 0.12);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+          osc.connect(filter); filter.connect(gain); filter.connect(ctx.destination);
+          osc.start(now); osc.stop(now + 0.74);
+        });
+      } catch (e) {}
+    }
+
     function narrate(text, pitch = 1.0, rate = 1.08) {
       if (soundMuted) return;
       try {
@@ -353,22 +392,17 @@
     }
 
     const MODES = ["FALTA", "PÊNALTI", "CAMPANHA"];
-    const WEATHER_ORDER = ["SUN", "RAIN", "SNOW"];
+    const WEATHER_ORDER = ["SUN", "RAIN"];
     const WEATHER_PRESETS = {
       SUN: {
         label: "SOL", sky: 0xe66538, fog: 0x9a3412, fogDensity: 0.009,
         ambient: 0xffe4c4, ambientInt: 0.98, sun: 0xffb347, sunInt: 1.05,
-        backdropTint: 0xffffff, stripeA: "#22a047", stripeB: "#177836", snowSheetOpacity: 0
+        backdropTint: 0xffffff, stripeA: "#22a047", stripeB: "#177836"
       },
       RAIN: {
-        label: "CHUVA", sky: 0x283548, fog: 0x1e293b, fogDensity: 0.016,
-        ambient: 0x94a3b8, ambientInt: 0.72, sun: 0x64748b, sunInt: 0.55,
-        backdropTint: 0x8da2b8, stripeA: "#14532d", stripeB: "#0f3d21", snowSheetOpacity: 0
-      },
-      SNOW: {
-        label: "NEVE", sky: 0x9bc4e2, fog: 0xcbd5e1, fogDensity: 0.014,
-        ambient: 0xe0f2fe, ambientInt: 1.05, sun: 0xffffff, sunInt: 0.85,
-        backdropTint: 0xdbeafe, stripeA: "#94c5b0", stripeB: "#78b099", snowSheetOpacity: 0.52
+        label: "CHUVA", sky: 0x4b79a1, fog: 0x6488a8, fogDensity: 0.008,
+        ambient: 0xfff7ed, ambientInt: 1.02, sun: 0xfef08a, sunInt: 0.92,
+        backdropTint: 0xe2f1ff, stripeA: "#22a047", stripeB: "#177836"
       }
     };
 
@@ -410,14 +444,11 @@
       ballZStart: 18, ballXStart: 0, wallChecked: false,
       ballIndex: 0,
       altCycle: { FALTA: 0, "PÊNALTI": 0 },
+      netRipple: 0, netHitDone: false,
+      crowdMood: "IDLE", crowdTimer: 0,
       campaign: {
-        level: 1,
-        levelGoals: 0,
-        goalTarget: 6,
-        inPenaltySeries: false,
-        penaltiesDone: 0,
-        seriesCompleted: 0,
-        pendingAction: null
+        level: 1, levelGoals: 0, goalTarget: 6,
+        inPenaltySeries: false, penaltiesDone: 0, seriesCompleted: 0, pendingAction: null
       }
     };
 
@@ -469,6 +500,27 @@
     standBackdrop.position.set(0, 11.2, -19.5);
     scene.add(standBackdrop);
 
+    // Torcida 3D animada (comemora no gol, vaia no erro)
+    const crowdGroup = new THREE.Group();
+    const fanColors = [0xfacc15, 0xef4444, 0x38bdf8, 0x4ade80, 0xf97316, 0xf8fafc];
+    const crowdFans = [];
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < 24; i++) {
+        const fan = new THREE.Mesh(
+          new THREE.BoxGeometry(0.95, 1.15, 0.45),
+          new THREE.MeshBasicMaterial({ color: fanColors[(row * 7 + i) % fanColors.length] })
+        );
+        const baseX = (i - 11.5) * 1.65;
+        const baseY = 5.4 + row * 1.55;
+        const baseZ = -13.5 - row * 1.6;
+        fan.position.set(baseX, baseY, baseZ);
+        fan.userData = { baseX, baseY, baseZ, phase: i * 0.42 + row * 0.9 };
+        crowdGroup.add(fan);
+        crowdFans.push(fan);
+      }
+    }
+    scene.add(crowdGroup);
+
     const fallbackStand = new THREE.Mesh(new THREE.BoxGeometry(60, 8, 6), new THREE.MeshLambertMaterial({ color: 0x1e1b4b }));
     fallbackStand.position.set(0, 4, -10);
     scene.add(fallbackStand);
@@ -509,10 +561,6 @@
     const field = new THREE.Mesh(new THREE.PlaneGeometry(56, 72), fieldMat);
     field.rotation.x = -Math.PI / 2; field.position.z = 19; scene.add(field);
 
-    const snowSheetMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0, depthWrite: false });
-    const snowSheet = new THREE.Mesh(new THREE.PlaneGeometry(54, 68), snowSheetMat);
-    snowSheet.rotation.x = -Math.PI / 2; snowSheet.position.set(0, 0.015, 18); scene.add(snowSheet);
-
     const PARTICLE_COUNT = 520;
     const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
     const particleSpeeds = new Float32Array(PARTICLE_COUNT);
@@ -524,7 +572,7 @@
     }
     const particleGeo = new THREE.BufferGeometry();
     particleGeo.setAttribute("position", new THREE.BufferAttribute(particlePositions, 3));
-    const particleMat = new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.22, transparent: true, opacity: 0 });
+    const particleMat = new THREE.PointsMaterial({ color: 0x93c5fd, size: 0.16, transparent: true, opacity: 0 });
     const weatherParticles = new THREE.Points(particleGeo, particleMat);
     scene.add(weatherParticles);
 
@@ -551,7 +599,7 @@
     );
     goalFloorShadow.rotation.x = -Math.PI / 2; goalFloorShadow.position.set(0, 0.02, -GOAL_DEPTH / 2); scene.add(goalFloorShadow);
 
-    const netMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, wireframe: true, transparent: true, opacity: 0.42, side: THREE.DoubleSide });
+    const netMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, wireframe: true, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
     const netBack = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W, GOAL_H, 14, 7), netMat); netBack.position.set(0, GOAL_H / 2, -GOAL_DEPTH); scene.add(netBack);
     const netLeft = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_H, 6, 7), netMat); netLeft.rotation.y = Math.PI / 2; netLeft.position.set(-GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH / 2); scene.add(netLeft);
     const netRight = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_DEPTH, GOAL_H, 6, 7), netMat); netRight.rotation.y = Math.PI / 2; netRight.position.set(GOAL_W / 2, GOAL_H / 2, -GOAL_DEPTH / 2); scene.add(netRight);
@@ -604,12 +652,7 @@
       const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; return tex;
     }
 
-    const BALL_FILES = [
-      "bola/bola1.png",
-      "bola/bola2.png",
-      "bola/bola3.png",
-      "bola/bola4.png"
-    ];
+    const BALL_FILES = ["bola/bola1.png", "bola/bola2.png", "bola/bola3.png", "bola/bola4.png"];
     const BALL_FALLBACK_COLORS = ["#111827", "#f97316", "#06b6d4", "#16a34a"];
     const ballTextures = BALL_FILES.map((file, idx) => {
       const fb = createFallbackBallTexture(BALL_FALLBACK_COLORS[idx]);
@@ -725,9 +768,7 @@
       standBackdropMat.color.setHex(p.backdropTint); animeSun.visible = key === "SUN";
       if (fieldMat.map) fieldMat.map.dispose();
       fieldMat.map = createAnimeFieldTexture(p); fieldMat.needsUpdate = true;
-      snowSheetMat.opacity = p.snowSheetOpacity;
       if (key === "RAIN") { particleMat.color.setHex(0x93c5fd); particleMat.size = 0.16; particleMat.opacity = 0.72; }
-      else if (key === "SNOW") { particleMat.color.setHex(0xffffff); particleMat.size = 0.34; particleMat.opacity = 0.9; }
       else { particleMat.opacity = 0; }
       document.getElementById("hudWeather").textContent = p.label;
     }
@@ -805,6 +846,9 @@
       state.phase = (menuOpen || changelogOpen) ? "MENU" : "AIM";
       state.charging = false; state.power = 0; state.powerDir = 1;
       state.flightTime = 0; state.wallChecked = false; state.aimX = 0;
+      state.netRipple = 0; state.netHitDone = false;
+      state.crowdMood = "IDLE"; state.crowdTimer = 0;
+      netBack.position.z = -GOAL_DEPTH;
 
       const isPenaltySpot = mode === "PÊNALTI" || (mode === "CAMPANHA" && state.campaign.inPenaltySeries);
       if (mode === "CAMPANHA" && !state.campaign.inPenaltySeries) {
@@ -954,13 +998,20 @@
     }
 
     function finishKick(text, cls, isGoal, speechText) {
-      state.phase = "RESULT"; state.resultTimer = 1.8; state.power = 0;
+      state.phase = "RESULT"; state.resultTimer = 1.9; state.power = 0;
+      state.crowdMood = isGoal ? "CHEER" : "BOO";
+      state.crowdTimer = 1.9;
       if (isGoal) {
         state.goals++;
+        state.netRipple = 1.0;
+        state.netHitDone = true;
+        ballVel.multiplyScalar(0.18);
+        sfxNetHit();
         kicker.material.map = kickerFrames.celebrate; kicker.material.needsUpdate = true;
-        narrate(speechText || "Gol!", 1.2, 1.05);
+        narrate(speechText || "Golaço! A torcida explode!", 1.25, 1.05);
       } else {
-        narrate(speechText || "Para fora!", 0.95, 1.1);
+        sfxBooCrowd();
+        narrate(speechText || "A torcida vaia!", 0.85, 1.02);
       }
       if (MODES[state.modeIdx] === "CAMPANHA") {
         applyCampaignOutcome(isGoal);
@@ -1027,17 +1078,44 @@
     });
 
     function updateWeatherParticles(dt) {
-      if (state.weather === "SUN") return;
+      if (state.weather !== "RAIN") return;
       const attr = particleGeo.getAttribute("position"), arr = attr.array;
-      const isRain = state.weather === "RAIN";
-      const fallSpeed = isRain ? 28 : 4.2;
-      const windX = isRain ? -1.4 : Math.sin(performance.now() * 0.0012) * 1.1;
       for (let i = 0; i < PARTICLE_COUNT; i++) {
         const idx = i * 3;
-        arr[idx] += windX * dt; arr[idx + 1] -= fallSpeed * particleSpeeds[i] * dt;
+        arr[idx] -= 1.4 * dt; arr[idx + 1] -= 28 * particleSpeeds[i] * dt;
         if (arr[idx + 1] < 0.1) { arr[idx] = (Math.random() - 0.5) * 44; arr[idx + 1] = 20 + Math.random() * 4; arr[idx + 2] = -10 + Math.random() * 40; }
       }
       attr.needsUpdate = true;
+    }
+
+    function updateCrowdAndNet(dt, nowSec) {
+      if (state.netRipple > 0.001) {
+        const pull = Math.sin(state.netRipple * Math.PI * 3) * state.netRipple * 0.65;
+        netBack.position.z = -GOAL_DEPTH - Math.max(0, pull);
+        state.netRipple = Math.max(0, state.netRipple - dt * 1.15);
+      } else {
+        netBack.position.z = -GOAL_DEPTH;
+      }
+
+      if (state.crowdTimer > 0) state.crowdTimer = Math.max(0, state.crowdTimer - dt);
+      else state.crowdMood = "IDLE";
+
+      for (let i = 0; i < crowdFans.length; i++) {
+        const fan = crowdFans[i];
+        const { baseX, baseY, baseZ, phase } = fan.userData;
+        if (state.crowdMood === "CHEER") {
+          fan.position.y = baseY + Math.abs(Math.sin(nowSec * 11 + phase)) * 0.95;
+          fan.rotation.z = Math.sin(nowSec * 10 + phase) * 0.22;
+        } else if (state.crowdMood === "BOO") {
+          fan.position.y = baseY - 0.25 + Math.sin(nowSec * 7 + phase) * 0.18;
+          fan.rotation.z = Math.sin(nowSec * 16 + phase) * 0.35;
+        } else {
+          fan.position.y = baseY + Math.sin(nowSec * 2.2 + phase) * 0.12;
+          fan.rotation.z = 0;
+        }
+        fan.position.x = baseX;
+        fan.position.z = baseZ;
+      }
     }
 
     const clock = new THREE.Clock();
@@ -1047,7 +1125,9 @@
       requestAnimationFrame(animate);
       try {
         const dt = Math.min(clock.getDelta(), 0.05);
+        const nowSec = performance.now() * 0.001;
         updateWeatherParticles(dt);
+        updateCrowdAndNet(dt, nowSec);
 
         if (!menuOpen && !changelogOpen && state.phase === "AIM") {
           if (holdLeft) state.aimX = Math.max(-5.0, state.aimX - dt * 4.8);
@@ -1088,7 +1168,7 @@
               state.wallChecked = true;
               const halfWallWidth = ((wallCount - 1) * 0.8) / 2 + 0.12;
               if (Math.abs(ball.position.x - wallX) < halfWallWidth && ball.position.y < wallJumpY + 1.25) {
-                finishKick("BARREIRA!", "miss", false, "Bateu na barreira!");
+                finishKick("BARREIRA!", "miss", false, "Bateu na barreira! A torcida vaia!");
               }
             }
           }
@@ -1101,25 +1181,29 @@
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0.5 && ball.position.z >= -0.3) {
             if (Math.abs(ball.position.x - gkPhysics.x) < 0.96 && Math.abs(ball.position.y - (gkPhysics.y + 1.15)) < 1.02) {
-              finishKick("DEFENDEU!", "save", false, "O goleiro defendeu!");
+              finishKick("DEFENDEU!", "save", false, "O goleiro defendeu! Que vaia!");
             }
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0) {
             const inX = Math.abs(ball.position.x) < GOAL_W / 2 - 0.14;
             const inY = ball.position.y < GOAL_H - 0.14;
-            if (inX && inY) finishKick("GOOOLLL!!!", "goal", true, "Gol!");
-            else finishKick("PARA FORA!", "miss", false, "Para fora!");
+            if (inX && inY) finishKick("GOOOLLL!!!", "goal", true, "Golaço! A torcida comemora!");
+            else finishKick("PARA FORA!", "miss", false, "Para fora! A torcida vaia!");
           }
 
           const stoppedShort = ball.position.z > 0.6 && state.flightTime > 0.9 && Math.abs(ballVel.z) < 0.8 && ball.position.y <= 0.22;
           if (state.phase === "FLIGHT" && (stoppedShort || state.flightTime > 3.6)) {
-            finishKick("CHUTE FRACO !!!", "low", false, "Chute fraco!");
+            finishKick("CHUTE FRACO !!!", "low", false, "Chute fraco! A torcida vaia!");
           }
         }
 
         if (!menuOpen && !changelogOpen && state.phase === "RESULT") {
           state.resultTimer -= dt;
+          if (state.netHitDone && ball.position.z < -GOAL_DEPTH + 0.35) {
+            ball.position.z = -GOAL_DEPTH + 0.35;
+            ballVel.z *= -0.15;
+          }
           if (state.resultTimer <= 0) {
             const action = state.campaign.pendingAction;
             state.campaign.pendingAction = null;
