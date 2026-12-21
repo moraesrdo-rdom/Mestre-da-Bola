@@ -207,7 +207,7 @@
     <div class="bezel">
       <div class="bezel-top">
         <div class="led-wrap"><span class="led"></span> POWER</div>
-        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.0</span></div>
+        <div>MESTRE DA BOLA 3D • <span id="topVersion">v1.0.1</span></div>
       </div>
 
       <div class="screen">
@@ -282,20 +282,30 @@
     </div>
 
     <div class="hint">
-      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.0</span>
+      RDOM: Jogo de bolso, alma de estádio. • <span class="ver-link" id="versionBadge">v1.0.1</span>
     </div>
   </div>
 
   <script>
-    const GAME_VERSION = "1.0.0";
+    const GAME_VERSION = "1.0.1";
     const BUILD_DATE = "2026-12-20";
     const CHANGELOG = [
       {
-        v: "1.0.0",
+        v: "1.0.1",
         date: BUILD_DATE,
-        notes: "Modos Falta e Pênalti, arquibancada fixa, sprites sem clones e barreira com poses idle/jump em personagens/."
+        notes: "Barreira com 4 jogadores (incluindo cabeludo), carregamento de goleiro/batedor em personagens/ e gramado listrado com linhas da área."
+      },
+      {
+        v: "1.0.0",
+        date: "2026-12-20",
+        notes: "Modos Falta e Pênalti, arquibancada fixa e barreira com poses idle/jump."
       }
     ];
+
+    const PLAYER_ASSETS = {
+      kicker: ["personagens/batedor.jpeg", "personagens/batedor.png", "personagens/kicker.jpeg", "personagens/kicker.png"],
+      gk:     ["personagens/goleiro.jpeg", "personagens/goleiro.png", "personagens/gk.jpeg", "personagens/gk.png"]
+    };
 
     document.getElementById("topVersion").textContent = `v${GAME_VERSION}`;
     document.getElementById("versionBadge").textContent = `v${GAME_VERSION}`;
@@ -411,8 +421,70 @@
       fallbackStand.visible = false;
     });
 
-    const field = new THREE.Mesh(new THREE.PlaneGeometry(56, 72), new THREE.MeshLambertMaterial({ color: 0x1f6e31 }));
-    field.rotation.x = -Math.PI / 2; field.position.z = 14;
+    // Campo com gramado listrado e marcações oficiais simplificadas
+    function createFieldTexture() {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 1024;
+      const g = c.getContext("2d");
+
+      // Faixas alternadas de grama
+      const stripes = 14;
+      const sh = c.height / stripes;
+      for (let i = 0; i < stripes; i++) {
+        g.fillStyle = i % 2 === 0 ? "#1f7a34" : "#186329";
+        g.fillRect(0, i * sh, c.width, sh + 1);
+      }
+
+      // Escala aproximada (campo 56m x 72m; gol em z=0)
+      const cx = c.width / 2;
+      const lineY = 240; // Linha de fundo
+      const pxPerMeterX = c.width / 56;
+      const pxPerMeterZ = c.height / 72;
+
+      g.strokeStyle = "rgba(255, 255, 255, 0.88)";
+      g.lineWidth = 7;
+
+      // Linha de fundo
+      g.beginPath();
+      g.moveTo(40, lineY);
+      g.lineTo(c.width - 40, lineY);
+      g.stroke();
+
+      // Grande área (40.3m x 16.5m)
+      const bigW = 40.3 * pxPerMeterX;
+      const bigH = 16.5 * pxPerMeterZ;
+      g.strokeRect(cx - bigW / 2, lineY, bigW, bigH);
+
+      // Pequena área (18.3m x 5.5m)
+      const smallW = 18.3 * pxPerMeterX;
+      const smallH = 5.5 * pxPerMeterZ;
+      g.strokeRect(cx - smallW / 2, lineY, smallW, smallH);
+
+      // Marca do pênalti (11m)
+      const penY = lineY + 11 * pxPerMeterZ;
+      g.fillStyle = "rgba(255, 255, 255, 0.92)";
+      g.beginPath();
+      g.arc(cx, penY, 7, 0, Math.PI * 2);
+      g.fill();
+
+      // Meia-lua da área
+      const arcR = 9.15 * pxPerMeterX;
+      g.beginPath();
+      g.arc(cx, penY, arcR, 0.64, Math.PI - 0.64);
+      g.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const field = new THREE.Mesh(
+      new THREE.PlaneGeometry(56, 72),
+      new THREE.MeshLambertMaterial({ map: createFieldTexture() })
+    );
+    field.rotation.x = -Math.PI / 2;
+    field.position.z = 19; // Alinha linha de fundo próxima a z=0
     scene.add(field);
 
     const GOAL_W = 7.32, GOAL_H = 2.44, GOAL_DEPTH = 2.6;
@@ -468,24 +540,6 @@
       return tex;
     }
 
-    const kicker = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" }), transparent: true })
-    );
-    kicker.scale.set(1.45, 1.85, 1); scene.add(kicker);
-
-    const gk = new THREE.Sprite(
-      new THREE.SpriteMaterial({ map: createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" }), transparent: true })
-    );
-    gk.scale.set(1.85, 2.2, 1); scene.add(gk);
-
-    const wallGroup = new THREE.Group();
-    const WALL_PAIRS = [
-      { idle: "personagens/careca.jpeg",   jump: "personagens/careca1.jpeg"   },
-      { idle: "personagens/barba.jpeg",    jump: "personagens/barba1.jpeg"    },
-      { idle: "personagens/bigode.jpeg",   jump: "personagens/bigode1.jpeg"   },
-      { idle: "personagens/cabeludo.jpeg", jump: "personagens/cabeludo1.jpeg" }
-    ];
-
     function removeWhiteBg(c, threshold = 238) {
       const g = c.getContext("2d");
       const imgData = g.getImageData(0, 0, c.width, c.height);
@@ -498,7 +552,7 @@
       g.putImageData(imgData, 0, 0);
     }
 
-    function loadSpriteFile(path, onReady) {
+    function loadSpriteFile(path, onReady, onFail) {
       const img = new Image();
       img.onload = () => {
         try {
@@ -510,23 +564,61 @@
           const tex = new THREE.CanvasTexture(c);
           tex.encoding = THREE.sRGBEncoding;
           onReady(tex);
-        } catch (e) {}
+        } catch (e) { if (onFail) onFail(); }
       };
+      img.onerror = () => { if (onFail) onFail(); };
       img.src = `${path}?v=${GAME_VERSION}`;
     }
 
-    const wallPlayers = [1, 2, 3].map((n) => {
+    function loadFirstAvailable(paths, onReady) {
+      let i = 0;
+      const tryNext = () => {
+        if (i >= paths.length) return;
+        const p = paths[i++];
+        loadSpriteFile(p, onReady, tryNext);
+      };
+      tryNext();
+    }
+
+    const kicker = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: createCharacterTexture("#dc2626", "10", { shorts: "#ffffff", hair: "#111827" }), transparent: true })
+    );
+    kicker.scale.set(1.55, 1.95, 1); scene.add(kicker);
+    loadFirstAvailable(PLAYER_ASSETS.kicker, (tex) => {
+      kicker.material.map = tex;
+      kicker.material.needsUpdate = true;
+    });
+
+    const gk = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: createCharacterTexture("#0d9488", "GK", { gk: true, shorts: "#0f172a", hair: "#3b2314" }), transparent: true })
+    );
+    gk.scale.set(1.9, 2.25, 1); scene.add(gk);
+    loadFirstAvailable(PLAYER_ASSETS.gk, (tex) => {
+      gk.material.map = tex;
+      gk.material.needsUpdate = true;
+    });
+
+    // Barreira com os 4 jogadores (careca, barba, bigode e cabeludo)
+    const wallGroup = new THREE.Group();
+    const WALL_PAIRS = [
+      { idle: "personagens/careca.jpeg",   jump: "personagens/careca1.jpeg"   },
+      { idle: "personagens/barba.jpeg",    jump: "personagens/barba1.jpeg"    },
+      { idle: "personagens/bigode.jpeg",   jump: "personagens/bigode1.jpeg"   },
+      { idle: "personagens/cabeludo.jpeg", jump: "personagens/cabeludo1.jpeg" }
+    ];
+
+    const wallPlayers = WALL_PAIRS.map((_, idx) => {
       const sp = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: createCharacterTexture("#db2777", String(n), { shorts: "#0f172a", hair: "#1f2937" }), transparent: true })
+        new THREE.SpriteMaterial({ map: createCharacterTexture("#db2777", String(idx + 1), { shorts: "#0f172a", hair: "#1f2937" }), transparent: true })
       );
-      sp.scale.set(1.3, 1.65, 1);
+      sp.scale.set(1.28, 1.62, 1);
       wallGroup.add(sp);
       return sp;
     });
     scene.add(wallGroup);
 
     const wallFrames = wallPlayers.map((sp, idx) => {
-      const pair = WALL_PAIRS[idx % WALL_PAIRS.length];
+      const pair = WALL_PAIRS[idx];
       const frames = { idle: sp.material.map, jump: sp.material.map };
       loadSpriteFile(pair.idle, (tex) => {
         frames.idle = tex;
@@ -598,7 +690,7 @@
       state.aimX = 0;
 
       const isPenaltySpot = mode === "PÊNALTI";
-      wallCount = isPenaltySpot ? 0 : 3;
+      wallCount = isPenaltySpot ? 0 : 4;
       wallActive = wallCount > 0;
 
       state.ballZStart = isPenaltySpot ? 11.0 : 18.5;
@@ -606,10 +698,10 @@
 
       ball.position.set(state.ballXStart, 0.18, state.ballZStart);
       ballVel.set(0, 0, 0);
-      kicker.position.set(state.ballXStart + 1.25, 0.95, state.ballZStart + 1.75);
+      kicker.position.set(state.ballXStart + 1.25, 0.98, state.ballZStart + 1.75);
 
       gkPhysics.x = 0; gkPhysics.y = 0; gkPhysics.vx = 0; gkPhysics.vy = 0; gkPhysics.jumping = false;
-      gk.position.set(0, 1.1, 0.42);
+      gk.position.set(0, 1.12, 0.42);
 
       wallGroup.visible = wallActive;
       wallJumpY = 0; wallJumpVy = 0;
@@ -618,7 +710,7 @@
         wallX = state.ballXStart * 0.5;
         wallPlayers.forEach((sp, i) => {
           sp.visible = i < wallCount;
-          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 1.15, 0.88, wallZ);
+          sp.position.set(wallX + (i - (wallCount - 1) / 2) * 1.08, 0.85, wallZ);
           sp.material.map = wallFrames[i].idle;
           sp.material.needsUpdate = true;
         });
@@ -643,7 +735,7 @@
       document.getElementById("modeMenu").style.display = "none";
       document.getElementById("changelogTitle").textContent = `VERSÃO v${GAME_VERSION}`;
       document.getElementById("changelogBody").innerHTML = CHANGELOG.map(
-        (item) => `<div><b>v${item.v}</b> (${item.date})<br>${item.notes}</div>`
+        (item) => `<div style="margin-bottom:6px;"><b>v${item.v}</b> (${item.date})<br>${item.notes}</div>`
       ).join("");
       document.getElementById("changelogModal").style.display = "flex";
       updateAimLine();
@@ -780,7 +872,7 @@
             wallJumpY = Math.max(0, wallJumpY + wallJumpVy * dt);
             const jumpingNow = wallJumpY > 0.05;
             wallPlayers.forEach((sp, i) => {
-              sp.position.y = 0.88 + wallJumpY;
+              sp.position.y = 0.85 + wallJumpY;
               const nextMap = jumpingNow ? wallFrames[i].jump : wallFrames[i].idle;
               if (sp.material.map !== nextMap) {
                 sp.material.map = nextMap;
@@ -789,7 +881,7 @@
             });
             if (!state.wallChecked && ball.position.z <= wallZ + 0.25) {
               state.wallChecked = true;
-              if (Math.abs(ball.position.x - wallX) < wallCount * 0.55 + 0.4 && ball.position.y < wallJumpY + 1.5) {
+              if (Math.abs(ball.position.x - wallX) < wallCount * 0.54 + 0.35 && ball.position.y < wallJumpY + 1.5) {
                 finishKick("BARREIRA!", "miss", false);
               }
             }
@@ -799,7 +891,7 @@
             gkPhysics.x += gkPhysics.vx * dt;
             gkPhysics.vy -= 13.5 * dt;
             gkPhysics.y = Math.max(0, gkPhysics.y + gkPhysics.vy * dt);
-            gk.position.set(gkPhysics.x, 1.1 + gkPhysics.y, 0.42);
+            gk.position.set(gkPhysics.x, 1.12 + gkPhysics.y, 0.42);
           }
 
           if (state.phase === "FLIGHT" && ball.position.z <= 0.45 && ball.position.z >= -0.4) {
